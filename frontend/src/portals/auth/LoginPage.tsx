@@ -240,7 +240,7 @@ export const LoginPage: React.FC = () => {
     const roles: string[] = authData.user.roles || [];
 
     if (roles.some((r) => r.startsWith('FR_'))) {
-      navigate('/portal/finding-roots/clients');
+      navigate('/portal/finding-roots/dashboard');
     } else if (roles.includes('CLIENT_EMPLOYEE') && roles.length === 1) {
       navigate('/portal/employee');
     } else {

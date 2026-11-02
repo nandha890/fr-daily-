@@ -2,6 +2,7 @@ import { Routes, Route, Link, Navigate } from 'react-router-dom';
 import { ShieldCheck, Sparkles, Building2, UserCircle2, ArrowRight } from 'lucide-react';
 import { LoginPage } from './portals/auth/LoginPage';
 import { FindingRootsLayout } from './portals/finding-roots/FindingRootsLayout';
+import { SuperAdminDashboardPage } from './portals/finding-roots/pages/SuperAdminDashboardPage';
 import { ClientsPage } from './portals/finding-roots/pages/ClientsPage';
 import { SubscriptionsPage } from './portals/finding-roots/pages/SubscriptionsPage';
 import { MonitoringPage } from './portals/finding-roots/pages/MonitoringPage';
@@ -22,12 +23,19 @@ export default function App() {
 
       {/* Finding Roots Internal Platform Portal */}
       <Route path="/portal/finding-roots" element={<FindingRootsLayout />}>
-        <Route index element={<Navigate to="clients" replace />} />
+        <Route index element={<Navigate to="dashboard" replace />} />
+        <Route path="dashboard" element={<SuperAdminDashboardPage />} />
         <Route path="clients" element={<ClientsPage />} />
         <Route path="subscriptions" element={<SubscriptionsPage />} />
         <Route path="monitoring" element={<MonitoringPage />} />
         <Route path="audit-logs" element={<AuditLogsPage />} />
         <Route path="maintenance" element={<TechLoginToolsPage />} />
+        <Route path="users-rbac" element={<AuditLogsPage />} />
+        <Route path="modules-control" element={<SuperAdminDashboardPage />} />
+        <Route path="config" element={<MonitoringPage />} />
+        <Route path="reports" element={<MonitoringPage />} />
+        <Route path="health" element={<TechLoginToolsPage />} />
+        <Route path="support" element={<TechLoginToolsPage />} />
       </Route>
 
       {/* Client Organization Portal */}
