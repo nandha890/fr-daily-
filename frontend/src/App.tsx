@@ -7,6 +7,11 @@ import { SubscriptionsPage } from './portals/finding-roots/pages/SubscriptionsPa
 import { MonitoringPage } from './portals/finding-roots/pages/MonitoringPage';
 import { AuditLogsPage } from './portals/finding-roots/pages/AuditLogsPage';
 import { TechLoginToolsPage } from './portals/finding-roots/pages/TechLoginToolsPage';
+import ClientLayout from './portals/client/ClientLayout';
+import EmployeeDirectoryPage from './portals/client/pages/EmployeeDirectoryPage';
+import OrgStructurePage from './portals/client/pages/OrgStructurePage';
+import DocumentVerificationPage from './portals/client/pages/DocumentVerificationPage';
+import OnboardingPage from './portals/client/pages/OnboardingPage';
 import { FindingRootsLogo } from './components/common/FindingRootsLogo';
 
 export default function App() {
@@ -25,29 +30,23 @@ export default function App() {
         <Route path="maintenance" element={<TechLoginToolsPage />} />
       </Route>
 
-      {/* Client Portal Placeholder (Phase 3-5) */}
-      <Route
-        path="/portal/client/*"
-        element={
-          <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center p-6 text-center">
-            <FindingRootsLogo size="lg" subtitle="Client Organization Portal" />
-            <div className="fr-card p-8 mt-6 max-w-lg">
-              <h2 className="text-xl font-bold text-slate-900">Client Portal Ready for Phase 3</h2>
-              <p className="text-xs text-slate-500 mt-2">
-                Tenant-isolated HR operations: Employee Directory, Documents, Onboarding, Attendance, and Performance.
-              </p>
-              <div className="mt-6 flex justify-center gap-3">
-                <Link to="/portal/finding-roots/clients" className="fr-btn-secondary text-xs">
-                  Back to Platform Portal
-                </Link>
-                <Link to="/auth/login" className="fr-btn-primary text-xs">
-                  Switch User
-                </Link>
-              </div>
+      {/* Client Organization Portal */}
+      <Route path="/portal/client" element={<ClientLayout />}>
+        <Route index element={<Navigate to="employees" replace />} />
+        <Route path="employees" element={<EmployeeDirectoryPage />} />
+        <Route path="org-structure" element={<OrgStructurePage />} />
+        <Route path="documents" element={<DocumentVerificationPage />} />
+        <Route path="onboarding" element={<OnboardingPage />} />
+        <Route
+          path="*"
+          element={
+            <div className="bg-white p-8 rounded-xl border border-slate-200 text-center">
+              <h3 className="text-base font-bold text-slate-800">Module Activated</h3>
+              <p className="text-xs text-slate-500 mt-1">This module is available in your subscription plan.</p>
             </div>
-          </div>
-        }
-      />
+          }
+        />
+      </Route>
 
       {/* Employee Portal Placeholder (Phase 6) */}
       <Route

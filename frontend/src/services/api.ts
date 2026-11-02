@@ -173,3 +173,103 @@ export const platformApi = {
     return apiClient.get<ApiResponse<string[]>>('/tenant/subscription/active-modules', config);
   },
 };
+
+// Client Organization Portal Types
+export interface Employee {
+  id?: string;
+  employeeId: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+  phone?: string;
+  designation: string;
+  department: string;
+  reportingManagerId?: string;
+  reportingManagerName?: string;
+  employmentStatus: 'FULL_TIME' | 'PART_TIME' | 'CONTRACT' | 'INTERN' | 'PROBATION' | 'EXITED';
+  joiningDate?: string;
+  roles?: string[];
+  grade?: string;
+  location?: string;
+}
+
+export interface OrgNode {
+  id?: string;
+  employeeId: string;
+  name: string;
+  designation: string;
+  department: string;
+  subordinates: OrgNode[];
+}
+
+export interface DocumentRecord {
+  id: string;
+  employeeId: string;
+  documentType: string;
+  title: string;
+  storageKey: string;
+  originalFileName: string;
+  contentType: string;
+  fileSizeBytes: number;
+  status: 'PENDING' | 'VERIFIED' | 'REJECTED';
+  uploadedAt: string;
+  verifiedBy?: string;
+  verifiedAt?: string;
+  rejectionReason?: string;
+}
+
+export interface OnboardingChecklist {
+  id: string;
+  employeeId: string;
+  employeeName?: string;
+  welcomeKitIssued: boolean;
+  systemAssetIssued: boolean;
+  idCardIssued: boolean;
+  mandatoryTrainingCompleted: boolean;
+  bankDetailsSubmitted: boolean;
+  emergencyContactSubmitted: boolean;
+  progressPercent: number;
+  overallStatus: 'NOT_STARTED' | 'IN_PROGRESS' | 'COMPLETED';
+  createdAt?: string;
+  completedAt?: string;
+}
+
+// Client Portal API Functions
+export const clientApi = {
+  // Employee Management
+  getEmployees: (search?: string, department?: string) => {
+    const params: Record<string, string> = {};
+    if (search) params.search = search;
+    if (department) params.department = department;
+    return apiClient.get<ApiResponse<Employee[]>>('/tenant/employees', { params });
+  },
+  getEmployee: (id: string) => apiClient.get<ApiResponse<Employee>>(`/tenant/employees/${id}`),
+  createEmployee: (employee: Employee) => apiClient.post<ApiResponse<Employee>>('/tenant/employees', employee),
+  updateEmployee: (id: string, employee: Partial<Employee>) =>
+    apiClient.put<ApiResponse<Employee>>(`/tenant/employees/${id}`, employee),
+  getOrgTree: () => apiClient.get<ApiResponse<OrgNode[]>>('/tenant/employees/org-tree'),
+
+  // Documents
+  getDocuments: (employeeId?: string, status?: string) => {
+    const params: Record<string, string> = {};
+    if (employeeId) params.employeeId = employeeId;
+    if (status) params.status = status;
+    return apiClient.get<ApiResponse<DocumentRecord[]>>('/tenant/documents', { params });
+  },
+  uploadDocument: (formData: FormData) =>
+    apiClient.post<ApiResponse<DocumentRecord>>('/tenant/documents', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    }),
+  verifyDocument: (id: string, status: 'VERIFIED' | 'REJECTED', rejectionReason?: string) =>
+    apiClient.patch<ApiResponse<DocumentRecord>>(`/tenant/documents/${id}/status`, { status, rejectionReason }),
+  downloadDocumentUrl: (id: string) => `${API_BASE_URL}/tenant/documents/${id}/file`,
+
+  // Onboarding
+  getOnboardingChecklists: () => apiClient.get<ApiResponse<OnboardingChecklist[]>>('/tenant/onboarding'),
+  getOnboardingChecklist: (employeeId: string) =>
+    apiClient.get<ApiResponse<OnboardingChecklist>>(`/tenant/onboarding/${employeeId}`),
+  createOnboardingChecklist: (employeeId: string, employeeName?: string) =>
+    apiClient.post<ApiResponse<OnboardingChecklist>>('/tenant/onboarding', { employeeId, employeeName }),
+  updateOnboardingTask: (employeeId: string, taskKey: string, completed: boolean) =>
+    apiClient.patch<ApiResponse<OnboardingChecklist>>(`/tenant/onboarding/${employeeId}/tasks`, { taskKey, completed }),
+};
