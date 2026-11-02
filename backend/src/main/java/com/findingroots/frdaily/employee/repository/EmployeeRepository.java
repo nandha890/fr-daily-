@@ -16,3 +16,4 @@ public interface EmployeeRepository extends MongoRepository<Employee, String> {
     boolean existsByEmployeeId(String employeeId);
     boolean existsByEmail(String email);
 }
+

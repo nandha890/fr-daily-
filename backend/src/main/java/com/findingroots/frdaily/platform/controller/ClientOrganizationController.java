@@ -76,3 +76,4 @@ public class ClientOrganizationController {
         return ResponseEntity.ok(ApiResponse.ok("Module toggle updated", updated));
     }
 }
+

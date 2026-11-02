@@ -16,3 +16,4 @@ public enum Permission {
     BACKUP,     // Trigger / export database snapshots
     ASSIGN      // Assign tasks, goals, candidates, or reviews to team members
 }
+

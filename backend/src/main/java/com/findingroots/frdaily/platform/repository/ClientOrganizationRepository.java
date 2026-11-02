@@ -13,3 +13,4 @@ public interface ClientOrganizationRepository extends MongoRepository<ClientOrga
     boolean existsBySlug(String slug);
     boolean existsByContactEmail(String email);
 }
+

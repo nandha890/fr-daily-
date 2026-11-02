@@ -11,3 +11,4 @@ public interface OtpTokenRepository extends MongoRepository<OtpToken, String> {
     Optional<OtpToken> findByPhone(String phone);
     void deleteByPhone(String phone);
 }
+

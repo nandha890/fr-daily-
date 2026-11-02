@@ -11,3 +11,4 @@ public interface DepartmentRepository extends MongoRepository<Department, String
     Optional<Department> findByName(String name);
     boolean existsByName(String name);
 }
+

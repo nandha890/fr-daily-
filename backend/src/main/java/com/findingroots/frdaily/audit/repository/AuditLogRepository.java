@@ -13,3 +13,4 @@ public interface AuditLogRepository extends MongoRepository<AuditLog, String> {
     Page<AuditLog> findByTenantIdOrderByTimestampDesc(String tenantId, Pageable pageable);
     List<AuditLog> findTop50ByOrderByTimestampDesc();
 }
+

@@ -49,3 +49,4 @@ public class User {
     @Builder.Default
     private Instant updatedAt = Instant.now();
 }
+

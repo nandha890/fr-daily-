@@ -25,3 +25,7 @@ frontend/.vite/
 tmp/
 *.tmp
 
+
+# Local runtime data & storage
+backend/mongo-data/
+uploads/

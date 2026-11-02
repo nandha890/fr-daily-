@@ -44,3 +44,4 @@ public class SubscriptionPlan {
     @Builder.Default
     private Instant createdAt = Instant.now();
 }
+

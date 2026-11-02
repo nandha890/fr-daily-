@@ -45,3 +45,4 @@ public final class TenantContext {
         return sanitized.isEmpty() ? PLATFORM_TENANT : sanitized;
     }
 }
+

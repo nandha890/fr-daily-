@@ -12,3 +12,4 @@ public interface DocumentRecordRepository extends MongoRepository<DocumentRecord
     List<DocumentRecord> findByVerificationStatus(String status);
     List<DocumentRecord> findByEmployeeIdAndVerificationStatus(String employeeId, String status);
 }
+

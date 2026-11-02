@@ -76,3 +76,4 @@ public final class AuthDtos {
         private Set<String> permissions;
     }
 }
+

@@ -60,3 +60,4 @@ public class TenantResolverFilter extends OncePerRequestFilter {
         return TenantContext.PLATFORM_TENANT;
     }
 }
+

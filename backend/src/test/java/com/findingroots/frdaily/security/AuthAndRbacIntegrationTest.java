@@ -155,3 +155,4 @@ public class AuthAndRbacIntegrationTest {
         assertTrue(subscriptionService.isModuleEnabledForTenant("globex", ModuleType.EXIT_ALUMNI));
     }
 }
+

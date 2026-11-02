@@ -11,3 +11,4 @@ public interface SubscriptionPlanRepository extends MongoRepository<Subscription
     Optional<SubscriptionPlan> findByPlanCode(String planCode);
     boolean existsByPlanCode(String planCode);
 }
+

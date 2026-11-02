@@ -40,3 +40,4 @@ public class MultiTenantMongoDatabaseFactory extends SimpleMongoClientDatabaseFa
         return platformDatabaseName;
     }
 }
+

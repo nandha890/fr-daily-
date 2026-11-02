@@ -10,3 +10,4 @@ import java.util.Optional;
 public interface OnboardingChecklistRepository extends MongoRepository<OnboardingChecklist, String> {
     Optional<OnboardingChecklist> findByEmployeeId(String employeeId);
 }
+

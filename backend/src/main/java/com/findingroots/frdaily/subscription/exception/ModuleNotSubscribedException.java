@@ -16,3 +16,4 @@ public class ModuleNotSubscribedException extends RuntimeException {
         this.requiredPlanTier = requiredPlanTier;
     }
 }
+

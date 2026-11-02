@@ -75,3 +75,4 @@ public final class RolePermissionMapping {
         return perms != null && perms.contains(permission);
     }
 }
+

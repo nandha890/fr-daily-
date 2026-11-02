@@ -111,3 +111,4 @@ export const MonitoringPage: React.FC = () => {
     </div>
   );
 };
+

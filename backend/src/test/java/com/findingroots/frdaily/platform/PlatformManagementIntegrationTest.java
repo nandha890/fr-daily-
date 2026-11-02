@@ -77,3 +77,4 @@ public class PlatformManagementIntegrationTest {
         assertEquals("SUSPENDED", suspended.getStatus());
     }
 }
+

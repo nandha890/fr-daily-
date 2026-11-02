@@ -10,3 +10,4 @@ import java.lang.annotation.*;
 public @interface RequiresModule {
     ModuleType value();
 }
+

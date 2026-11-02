@@ -107,3 +107,4 @@ public class TenantIsolationIntegrationTest {
         assertEquals("Acme Confidential Strategy", mongoTemplate.findAll(TestRecord.class).get(0).getName());
     }
 }
+

@@ -71,3 +71,4 @@ public class OnboardingController {
         return checklistRepository.save(checklist);
     }
 }
+

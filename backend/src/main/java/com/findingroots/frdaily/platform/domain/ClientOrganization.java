@@ -51,3 +51,4 @@ public class ClientOrganization {
     @Builder.Default
     private Instant updatedAt = Instant.now();
 }
+

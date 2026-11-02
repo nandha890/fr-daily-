@@ -7,3 +7,4 @@ public interface StorageService {
     String getFileUrl(String storageKey);
     byte[] retrieveFile(String storageKey);
 }
+

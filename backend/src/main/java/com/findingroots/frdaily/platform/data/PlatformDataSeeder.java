@@ -163,6 +163,8 @@ public class PlatformDataSeeder implements CommandLineRunner {
                         "Acme Super Admin", "acme", "EMP-001", Set.of(Role.CLIENT_SUPER_ADMIN));
                 seedUserIfMissing("tech@acmecorp.com", "+919876543212", "Client@12345",
                         "Acme IT Lead", "acme", "EMP-002", Set.of(Role.CLIENT_TECH_LOGIN));
+                seedUserIfMissing("clientadmin@acmecorp.com", "+919876543217", "Client@12345",
+                        "Acme Operations Admin", "acme", "EMP-007", Set.of(Role.CLIENT_ADMIN));
                 seedUserIfMissing("hr@acmecorp.com", "+919876543213", "Client@12345",
                         "Acme HR Manager", "acme", "EMP-003", Set.of(Role.CLIENT_HR));
                 seedUserIfMissing("manager1@acmecorp.com", "+919876543214", "Client@12345",
@@ -240,3 +242,4 @@ public class PlatformDataSeeder implements CommandLineRunner {
         }
     }
 }
+

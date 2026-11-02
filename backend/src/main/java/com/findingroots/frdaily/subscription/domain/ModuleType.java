@@ -26,3 +26,4 @@ public enum ModuleType {
         return displayName;
     }
 }
+

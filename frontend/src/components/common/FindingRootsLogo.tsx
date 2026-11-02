@@ -51,3 +51,4 @@ export const FindingRootsLogo: React.FC<FindingRootsLogoProps> = ({
     </div>
   );
 };
+
