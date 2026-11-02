@@ -1,0 +1,32 @@
+server:
+  port: 0
+
+spring:
+  application:
+    name: fr-daily-backend-test
+  data:
+    mongodb:
+      database: fr_platform_test
+
+de:
+  flapdoodle:
+    mongodb:
+      embedded:
+        version: 7.0.0
+
+app:
+  jwt:
+    secret: 404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970
+    access-expiration-ms: 60000
+    refresh-expiration-ms: 300000
+  otp:
+    expiry-seconds: 60
+    max-attempts: 3
+    cooldown-seconds: 10
+  storage:
+    provider: local
+    local-path: ./target/test-uploads
+  mail:
+    provider: mock
+  payment:
+    provider: mock

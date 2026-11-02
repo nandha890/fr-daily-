@@ -1,0 +1,61 @@
+server:
+  port: ${APP_PORT:8080}
+  servlet:
+    context-path: /
+
+spring:
+  application:
+    name: fr-daily-backend
+  data:
+    mongodb:
+      uri: ${MONGO_URI:mongodb://localhost:27017}
+      database: ${MONGO_PLATFORM_DB:fr_platform}
+      auto-index-creation: true
+
+app:
+  jwt:
+    secret: ${JWT_SECRET:404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970}
+    access-expiration-ms: ${JWT_ACCESS_EXPIRATION_MS:900000}
+    refresh-expiration-ms: ${JWT_REFRESH_EXPIRATION_MS:604800000}
+  otp:
+    expiry-seconds: ${OTP_EXPIRY_SECONDS:300}
+    max-attempts: ${OTP_MAX_ATTEMPTS:3}
+    cooldown-seconds: ${OTP_COOLDOWN_SECONDS:60}
+  storage:
+    provider: ${STORAGE_PROVIDER:local}
+    local-path: ${STORAGE_LOCAL_PATH:./uploads}
+    minio:
+      endpoint: ${MINIO_ENDPOINT:http://localhost:9000}
+      access-key: ${MINIO_ACCESS_KEY:minioadmin}
+      secret-key: ${MINIO_SECRET_KEY:minioadmin}
+      bucket: ${MINIO_BUCKET:frdaily-documents}
+  mail:
+    provider: ${EMAIL_PROVIDER:smtp}
+    host: ${SMTP_HOST:localhost}
+    port: ${SMTP_PORT:1025}
+    username: ${SMTP_USER:}
+    password: ${SMTP_PASSWORD:}
+    from: ${SMTP_FROM:no-reply@findingroots.com}
+  payment:
+    provider: ${PAYMENT_PROVIDER:mock}
+    razorpay:
+      key-id: ${RAZORPAY_KEY_ID:rzp_test_mockkey12345}
+      key-secret: ${RAZORPAY_KEY_SECRET:rzp_mocksecret_98765}
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    tags-sorter: alpha
+    operations-sorter: alpha
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: always
+

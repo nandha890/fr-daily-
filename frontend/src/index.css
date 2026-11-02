@@ -1,0 +1,36 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    @apply font-sans bg-slate-50 text-slate-900;
+  }
+}
+
+@layer components {
+  .fr-card {
+    @apply bg-white rounded-xl border border-slate-200/80 shadow-card hover:shadow-card-hover transition-all duration-200;
+  }
+  
+  .fr-btn-primary {
+    @apply inline-flex items-center justify-center px-4 py-2 text-sm font-medium text-white bg-fr-emerald hover:bg-fr-emerald-dark rounded-lg shadow-sm transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-fr-emerald/40;
+  }
+
+  .fr-btn-secondary {
+    @apply inline-flex items-center justify-center px-4 py-2 text-sm font-medium text-slate-700 bg-white hover:bg-slate-50 border border-slate-300 rounded-lg shadow-sm transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-slate-300;
+  }
+
+  .fr-btn-blue {
+    @apply inline-flex items-center justify-center px-4 py-2 text-sm font-medium text-white bg-fr-blue hover:bg-fr-blue-dark rounded-lg shadow-sm transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-fr-blue/40;
+  }
+
+  .fr-badge-emerald {
+    @apply inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200;
+  }
+
+  .fr-badge-blue {
+    @apply inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-50 text-blue-700 border border-blue-200;
+  }
+}
+
