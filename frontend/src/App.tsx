@@ -14,6 +14,10 @@ import EmployeeDirectoryPage from './portals/client/pages/EmployeeDirectoryPage'
 import OrgStructurePage from './portals/client/pages/OrgStructurePage';
 import DocumentVerificationPage from './portals/client/pages/DocumentVerificationPage';
 import OnboardingPage from './portals/client/pages/OnboardingPage';
+import AttendancePage from './portals/client/pages/AttendancePage';
+import LeaveManagementPage from './portals/client/pages/LeaveManagementPage';
+import TaskManagementPage from './portals/client/pages/TaskManagementPage';
+import HiringPipelinePage from './portals/client/pages/HiringPipelinePage';
 import { FindingRootsLogo } from './components/common/FindingRootsLogo';
 
 export default function App() {
@@ -46,6 +50,10 @@ export default function App() {
         <Route path="org-structure" element={<OrgStructurePage />} />
         <Route path="documents" element={<DocumentVerificationPage />} />
         <Route path="onboarding" element={<OnboardingPage />} />
+        <Route path="attendance" element={<AttendancePage />} />
+        <Route path="leave" element={<LeaveManagementPage />} />
+        <Route path="tasks" element={<TaskManagementPage />} />
+        <Route path="hiring" element={<HiringPipelinePage />} />
         <Route
           path="*"
           element={

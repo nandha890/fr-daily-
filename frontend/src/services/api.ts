@@ -272,4 +272,56 @@ export const clientApi = {
     apiClient.post<ApiResponse<OnboardingChecklist>>('/tenant/onboarding', { employeeId, employeeName }),
   updateOnboardingTask: (employeeId: string, taskKey: string, completed: boolean) =>
     apiClient.patch<ApiResponse<OnboardingChecklist>>(`/tenant/onboarding/${employeeId}/tasks`, { taskKey, completed }),
+
+  // Phase 4: Attendance & Shifts
+  clockIn: (data?: { ipAddress?: string; location?: string; notes?: string }) =>
+    apiClient.post<ApiResponse<any>>('/tenant/attendance/clock-in', data || {}),
+  clockOut: (data?: { notes?: string }) =>
+    apiClient.post<ApiResponse<any>>('/tenant/attendance/clock-out', data || {}),
+  getTodayAttendance: () =>
+    apiClient.get<ApiResponse<any>>('/tenant/attendance/today'),
+  getMyAttendanceHistory: () =>
+    apiClient.get<ApiResponse<any[]>>('/tenant/attendance/my-history'),
+  getDailyAttendanceLog: (date?: string) =>
+    apiClient.get<ApiResponse<any[]>>('/tenant/attendance/daily-log', { params: date ? { date } : {} }),
+
+  // Phase 4: Leave Management
+  applyLeave: (data: { leaveType: string; startDate: string; endDate: string; daysCount: number; reason: string }) =>
+    apiClient.post<ApiResponse<any>>('/tenant/leaves', data),
+  getMyLeaves: () =>
+    apiClient.get<ApiResponse<any[]>>('/tenant/leaves/my'),
+  getMyLeaveBalance: () =>
+    apiClient.get<ApiResponse<any>>('/tenant/leaves/balance'),
+  getAllLeaves: (status?: string) =>
+    apiClient.get<ApiResponse<any[]>>('/tenant/leaves', { params: status ? { status } : {} }),
+  reviewLeave: (id: string, action: 'APPROVE' | 'REJECT', notes?: string) =>
+    apiClient.patch<ApiResponse<any>>(`/tenant/leaves/${id}/review`, { action, notes }),
+
+  // Phase 4: Tasks & Priorities
+  createTask: (data: { title: string; description?: string; assignedTo: string; assignedToName?: string; priority?: string; dueDate?: string }) =>
+    apiClient.post<ApiResponse<any>>('/tenant/tasks', data),
+  getMyTasks: () =>
+    apiClient.get<ApiResponse<any[]>>('/tenant/tasks/my'),
+  getAllTasks: () =>
+    apiClient.get<ApiResponse<any[]>>('/tenant/tasks'),
+  updateTaskStatus: (id: string, status: string, progressPercent?: number) =>
+    apiClient.patch<ApiResponse<any>>(`/tenant/tasks/${id}/status`, { status, progressPercent }),
+  deleteTask: (id: string) =>
+    apiClient.delete<ApiResponse<void>>(`/tenant/tasks/${id}`),
+
+  // Phase 4: Hiring & Requisitions
+  createJobRequisition: (data: { title: string; department: string; openings?: number; experienceLevel?: string; location?: string; salaryRange?: string; jobDescription?: string }) =>
+    apiClient.post<ApiResponse<any>>('/tenant/hiring/jobs', data),
+  getJobRequisitions: (status?: string) =>
+    apiClient.get<ApiResponse<any[]>>('/tenant/hiring/jobs', { params: status ? { status } : {} }),
+  addCandidate: (data: { requisitionId: string; jobTitle?: string; fullName: string; email: string; phone?: string; experienceYears?: number; notes?: string }) =>
+    apiClient.post<ApiResponse<any>>('/tenant/hiring/candidates', data),
+  getCandidates: (requisitionId?: string, stage?: string) => {
+    const params: Record<string, string> = {};
+    if (requisitionId) params.requisitionId = requisitionId;
+    if (stage) params.stage = stage;
+    return apiClient.get<ApiResponse<any[]>>('/tenant/hiring/candidates', { params });
+  },
+  updateCandidateStage: (id: string, stage: string, rating?: number, notes?: string) =>
+    apiClient.patch<ApiResponse<any>>(`/tenant/hiring/candidates/${id}/stage`, { stage, rating, notes }),
 };
