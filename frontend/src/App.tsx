@@ -9,6 +9,7 @@ import { MonitoringPage } from './portals/finding-roots/pages/MonitoringPage';
 import { AuditLogsPage } from './portals/finding-roots/pages/AuditLogsPage';
 import { TechLoginToolsPage } from './portals/finding-roots/pages/TechLoginToolsPage';
 import { UsersRbacPage } from './portals/finding-roots/pages/UsersRbacPage';
+import { WfmsModulesControlPage } from './portals/finding-roots/pages/WfmsModulesControlPage';
 import ClientLayout from './portals/client/ClientLayout';
 import EmployeeDirectoryPage from './portals/client/pages/EmployeeDirectoryPage';
 import OrgStructurePage from './portals/client/pages/OrgStructurePage';
@@ -36,7 +37,7 @@ export default function App() {
         <Route path="audit-logs" element={<AuditLogsPage />} />
         <Route path="maintenance" element={<TechLoginToolsPage />} />
         <Route path="users-rbac" element={<UsersRbacPage />} />
-        <Route path="modules-control" element={<SuperAdminDashboardPage />} />
+        <Route path="modules-control" element={<WfmsModulesControlPage />} />
         <Route path="config" element={<MonitoringPage />} />
         <Route path="reports" element={<MonitoringPage />} />
         <Route path="health" element={<TechLoginToolsPage />} />
