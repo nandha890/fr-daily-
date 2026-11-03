@@ -15,8 +15,6 @@ import {
   Bell,
   HelpCircle,
   Search,
-  ChevronDown,
-  ChevronRight,
   Menu,
   X
 } from 'lucide-react';
@@ -26,10 +24,6 @@ export const FindingRootsLayout: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [clientMgmtOpen, setClientMgmtOpen] = useState(true);
-  const [subscriptionOpen, setSubscriptionOpen] = useState(true);
-  const [rbacOpen, setRbacOpen] = useState(true);
-  const [modulesOpen, setModulesOpen] = useState(true);
 
   const userJson = localStorage.getItem('frdaily_user');
   const user = userJson
@@ -92,182 +86,68 @@ export const FindingRootsLayout: React.FC = () => {
             </NavLink>
 
             {/* Client Management */}
-            <div>
-              <button
-                type="button"
-                onClick={() => setClientMgmtOpen(!clientMgmtOpen)}
-                className="w-full flex items-center justify-between px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 rounded-lg transition-colors"
-              >
-                <div className="flex items-center space-x-2.5">
-                  <Building2 className="w-4 h-4 text-slate-500" />
-                  <span>Client Management</span>
-                </div>
-                {clientMgmtOpen ? (
-                  <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
-                ) : (
-                  <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
-                )}
-              </button>
-              {clientMgmtOpen && (
-                <div className="ml-7 pl-2 border-l border-slate-200 space-y-1 mt-1 text-[11px]">
-                  <NavLink
-                    to="/portal/finding-roots/clients"
-                    className={({ isActive }) =>
-                      `block px-2.5 py-1.5 rounded font-medium transition-colors ${
-                        isActive ? 'text-blue-700 bg-blue-50 font-bold' : 'text-slate-500 hover:text-slate-900'
-                      }`
-                    }
-                  >
-                    All Clients
-                  </NavLink>
-                  <NavLink
-                    to="/portal/finding-roots/clients"
-                    className="block px-2.5 py-1.5 rounded font-medium text-slate-500 hover:text-slate-900"
-                  >
-                    Add New Client
-                  </NavLink>
-                  <NavLink
-                    to="/portal/finding-roots/clients"
-                    className="block px-2.5 py-1.5 rounded font-medium text-slate-500 hover:text-slate-900"
-                  >
-                    Client Details &amp; Status
-                  </NavLink>
-                </div>
-              )}
-            </div>
+            <NavLink
+              to="/portal/finding-roots/clients"
+              onClick={() => setMobileMenuOpen(false)}
+              className={({ isActive }) =>
+                `flex items-center space-x-2.5 px-3 py-2 rounded-lg text-xs font-semibold transition-all ${
+                  isActive
+                    ? 'bg-blue-50 text-blue-700 font-bold border border-blue-200 shadow-xs'
+                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                }`
+              }
+            >
+              <Building2 className="w-4 h-4 text-slate-500" />
+              <span>Client Management</span>
+            </NavLink>
 
             {/* Subscription & Plans */}
-            <div>
-              <button
-                type="button"
-                onClick={() => setSubscriptionOpen(!subscriptionOpen)}
-                className="w-full flex items-center justify-between px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 rounded-lg transition-colors"
-              >
-                <div className="flex items-center space-x-2.5">
-                  <CreditCard className="w-4 h-4 text-slate-500" />
-                  <span>Subscription &amp; Plans</span>
-                </div>
-                {subscriptionOpen ? (
-                  <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
-                ) : (
-                  <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
-                )}
-              </button>
-              {subscriptionOpen && (
-                <div className="ml-7 pl-2 border-l border-slate-200 space-y-1 mt-1 text-[11px]">
-                  <NavLink
-                    to="/portal/finding-roots/subscriptions"
-                    className={({ isActive }) =>
-                      `block px-2.5 py-1.5 rounded font-medium transition-colors ${
-                        isActive ? 'text-blue-700 bg-blue-50 font-bold' : 'text-slate-500 hover:text-slate-900'
-                      }`
-                    }
-                  >
-                    Plans &amp; Pricing
-                  </NavLink>
-                  <NavLink
-                    to="/portal/finding-roots/subscriptions"
-                    className="block px-2.5 py-1.5 rounded font-medium text-slate-500 hover:text-slate-900"
-                  >
-                    Client Subscriptions
-                  </NavLink>
-                  <NavLink
-                    to="/portal/finding-roots/subscriptions"
-                    className="block px-2.5 py-1.5 rounded font-medium text-slate-500 hover:text-slate-900"
-                  >
-                    Feature Entitlements
-                  </NavLink>
-                  <NavLink
-                    to="/portal/finding-roots/subscriptions"
-                    className="block px-2.5 py-1.5 rounded font-medium text-slate-500 hover:text-slate-900"
-                  >
-                    Renewals &amp; Billing
-                  </NavLink>
-                </div>
-              )}
-            </div>
+            <NavLink
+              to="/portal/finding-roots/subscriptions"
+              onClick={() => setMobileMenuOpen(false)}
+              className={({ isActive }) =>
+                `flex items-center space-x-2.5 px-3 py-2 rounded-lg text-xs font-semibold transition-all ${
+                  isActive
+                    ? 'bg-blue-50 text-blue-700 font-bold border border-blue-200 shadow-xs'
+                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                }`
+              }
+            >
+              <CreditCard className="w-4 h-4 text-slate-500" />
+              <span>Subscription &amp; Plans</span>
+            </NavLink>
 
             {/* User & Access (RBAC) */}
-            <div>
-              <button
-                type="button"
-                onClick={() => setRbacOpen(!rbacOpen)}
-                className="w-full flex items-center justify-between px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 rounded-lg transition-colors"
-              >
-                <div className="flex items-center space-x-2.5">
-                  <UserCheck className="w-4 h-4 text-slate-500" />
-                  <span>User &amp; Access (RBAC)</span>
-                </div>
-                {rbacOpen ? (
-                  <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
-                ) : (
-                  <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
-                )}
-              </button>
-              {rbacOpen && (
-                <div className="ml-7 pl-2 border-l border-slate-200 space-y-1 mt-1 text-[11px]">
-                  <NavLink
-                    to="/portal/finding-roots/audit-logs"
-                    className="block px-2.5 py-1.5 rounded font-medium text-slate-500 hover:text-slate-900"
-                  >
-                    Platform Administrators
-                  </NavLink>
-                  <NavLink
-                    to="/portal/finding-roots/audit-logs"
-                    className="block px-2.5 py-1.5 rounded font-medium text-slate-500 hover:text-slate-900"
-                  >
-                    Tech Users
-                  </NavLink>
-                  <NavLink
-                    to="/portal/finding-roots/clients"
-                    className="block px-2.5 py-1.5 rounded font-medium text-slate-500 hover:text-slate-900"
-                  >
-                    Client Administrators
-                  </NavLink>
-                  <NavLink
-                    to="/portal/finding-roots/audit-logs"
-                    className="block px-2.5 py-1.5 rounded font-medium text-slate-500 hover:text-slate-900"
-                  >
-                    Roles &amp; Permissions Matrix
-                  </NavLink>
-                </div>
-              )}
-            </div>
+            <NavLink
+              to="/portal/finding-roots/users-rbac"
+              onClick={() => setMobileMenuOpen(false)}
+              className={({ isActive }) =>
+                `flex items-center space-x-2.5 px-3 py-2 rounded-lg text-xs font-semibold transition-all ${
+                  isActive
+                    ? 'bg-blue-50 text-blue-700 font-bold border border-blue-200 shadow-xs'
+                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                }`
+              }
+            >
+              <UserCheck className="w-4 h-4 text-slate-500" />
+              <span>User &amp; Access (RBAC)</span>
+            </NavLink>
 
             {/* WFMS Modules Control */}
-            <div>
-              <button
-                type="button"
-                onClick={() => setModulesOpen(!modulesOpen)}
-                className="w-full flex items-center justify-between px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 rounded-lg transition-colors"
-              >
-                <div className="flex items-center space-x-2.5">
-                  <Sliders className="w-4 h-4 text-slate-500" />
-                  <span>WFMS Modules Control</span>
-                </div>
-                {modulesOpen ? (
-                  <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
-                ) : (
-                  <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
-                )}
-              </button>
-              {modulesOpen && (
-                <div className="ml-7 pl-2 border-l border-slate-200 space-y-1 mt-1 text-[11px]">
-                  <NavLink
-                    to="/portal/finding-roots/dashboard"
-                    className="block px-2.5 py-1.5 rounded font-medium text-blue-700 hover:text-blue-900"
-                  >
-                    Global Module Toggles
-                  </NavLink>
-                  <NavLink
-                    to="/portal/finding-roots/clients"
-                    className="block px-2.5 py-1.5 rounded font-medium text-slate-500 hover:text-slate-900"
-                  >
-                    Tenant Module Overrides
-                  </NavLink>
-                </div>
-              )}
-            </div>
+            <NavLink
+              to="/portal/finding-roots/modules-control"
+              onClick={() => setMobileMenuOpen(false)}
+              className={({ isActive }) =>
+                `flex items-center space-x-2.5 px-3 py-2 rounded-lg text-xs font-semibold transition-all ${
+                  isActive
+                    ? 'bg-blue-50 text-blue-700 font-bold border border-blue-200 shadow-xs'
+                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                }`
+              }
+            >
+              <Sliders className="w-4 h-4 text-slate-500" />
+              <span>WFMS Modules Control</span>
+            </NavLink>
           </div>
 
           {/* SECTION 2: PLATFORM GOVERNANCE */}
@@ -277,7 +157,7 @@ export const FindingRootsLayout: React.FC = () => {
             </div>
 
             <NavLink
-              to="/portal/finding-roots/monitoring"
+              to="/portal/finding-roots/config"
               className={({ isActive }) =>
                 `flex items-center space-x-2.5 px-3 py-2 rounded-lg text-xs font-semibold transition-colors ${
                   isActive ? 'bg-blue-50 text-blue-700 font-bold' : 'text-slate-600 hover:bg-slate-100'
@@ -289,7 +169,7 @@ export const FindingRootsLayout: React.FC = () => {
             </NavLink>
 
             <NavLink
-              to="/portal/finding-roots/monitoring"
+              to="/portal/finding-roots/reports"
               className={({ isActive }) =>
                 `flex items-center space-x-2.5 px-3 py-2 rounded-lg text-xs font-semibold transition-colors ${
                   isActive ? 'bg-blue-50 text-blue-700 font-bold' : 'text-slate-600 hover:bg-slate-100'
@@ -325,8 +205,12 @@ export const FindingRootsLayout: React.FC = () => {
             </NavLink>
 
             <NavLink
-              to="/portal/finding-roots/maintenance"
-              className="flex items-center space-x-2.5 px-3 py-2 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100"
+              to="/portal/finding-roots/support"
+              className={({ isActive }) =>
+                `flex items-center space-x-2.5 px-3 py-2 rounded-lg text-xs font-semibold transition-colors ${
+                  isActive ? 'bg-blue-50 text-blue-700 font-bold' : 'text-slate-600 hover:bg-slate-100'
+                }`
+              }
             >
               <LifeBuoy className="w-4 h-4 text-slate-500" />
               <span>Support &amp; Escalations</span>
