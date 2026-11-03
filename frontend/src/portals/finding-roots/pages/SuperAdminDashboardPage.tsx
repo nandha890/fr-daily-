@@ -183,33 +183,6 @@ export const SuperAdminDashboardPage: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      {/* 1. TOP CLUSTER HEALTH & LIVE METRICS RIBBON */}
-      <div className="bg-white rounded-xl border border-slate-200/90 shadow-xs p-3.5 flex flex-col md:flex-row items-center justify-between gap-4">
-        <div className="flex items-center space-x-3 text-xs">
-          <div className="flex items-center space-x-1.5 font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200">
-            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-            <span>Cluster Healthy — 18/18 Nodes Online</span>
-          </div>
-          <span className="text-slate-400">|</span>
-          <span className="text-slate-500 font-medium">Cluster ping: <strong className="text-slate-700 font-mono">38ms</strong></span>
-        </div>
-
-        <div className="flex items-center space-x-6 text-xs divide-x divide-slate-200">
-          <div className="pl-4 first:pl-0">
-            <p className="text-[10px] uppercase font-bold text-slate-400 tracking-wider">Active ARR Fleet</p>
-            <p className="text-sm font-extrabold text-slate-900 font-mono">$3,480,200</p>
-          </div>
-          <div className="pl-6">
-            <p className="text-[10px] uppercase font-bold text-slate-400 tracking-wider">Sync Uptime</p>
-            <p className="text-sm font-extrabold text-emerald-600 font-mono">99.982%</p>
-          </div>
-          <div className="pl-6">
-            <p className="text-[10px] uppercase font-bold text-slate-400 tracking-wider">API Gate Rate</p>
-            <p className="text-sm font-extrabold text-blue-600 font-mono">1,420 req/s</p>
-          </div>
-        </div>
-      </div>
-
       {/* 2. WELCOME BANNER */}
       <div>
         <h2 className="text-xl font-extrabold text-slate-900 tracking-tight">
