@@ -401,15 +401,9 @@ export const WfmsModulesControlPage: React.FC = () => {
             </span>
           </div>
 
-          <div className="flex items-center space-x-3 mt-1.5">
-            <div className="flex items-center space-x-1.5 text-xs text-emerald-700 font-semibold">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-              <span>Live Sync Active &bull; Instant Propagation</span>
-            </div>
-            <span className="text-slate-300">|</span>
-            <p className="text-xs text-slate-500">
-              Centrally control WFMS core micro-modules across the platform, manage plan rules, and set special company settings.
-            </p>
+          <div className="flex items-center space-x-2 mt-1">
+            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+            <span className="text-xs text-emerald-700 font-semibold">Live</span>
           </div>
         </div>
 
@@ -438,11 +432,7 @@ export const WfmsModulesControlPage: React.FC = () => {
             <Layers className="w-3.5 h-3.5 text-slate-400" />
           </div>
           <div className="text-lg font-extrabold text-slate-900 font-mono">
-            {modules.length} <span className="text-xs font-medium text-slate-500">Core Modules</span>
-          </div>
-          <div className="text-[10px] text-slate-400 mt-1 flex items-center justify-between">
-            <span>Registry</span>
-            <span className="font-semibold text-slate-600">v4.2 Canonical</span>
+            {modules.length} <span className="text-xs font-medium text-slate-500">Core</span>
           </div>
         </div>
 
@@ -453,11 +443,7 @@ export const WfmsModulesControlPage: React.FC = () => {
             <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
           </div>
           <div className="text-lg font-extrabold text-slate-900 font-mono">
-            {enabledCount} <span className="text-xs font-medium text-emerald-600">Live &amp; Active</span>
-          </div>
-          <div className="text-[10px] text-slate-400 mt-1 flex items-center justify-between">
-            <span>Fleet Availability</span>
-            <span className="font-semibold text-emerald-600">98.4%</span>
+            {enabledCount} <span className="text-xs font-medium text-emerald-600">Active</span>
           </div>
         </div>
 
@@ -470,10 +456,6 @@ export const WfmsModulesControlPage: React.FC = () => {
           <div className="text-lg font-extrabold text-slate-900 font-mono">
             {disabledCount} <span className="text-xs font-medium text-amber-600">Inactive</span>
           </div>
-          <div className="text-[10px] text-slate-400 mt-1 flex items-center justify-between">
-            <span>MOD-08 Maint.</span>
-            <span className="font-semibold text-amber-600">Progress OKR</span>
-          </div>
         </div>
 
         {/* Card 4: TENANT OVERRIDES */}
@@ -485,10 +467,6 @@ export const WfmsModulesControlPage: React.FC = () => {
           <div className="text-lg font-extrabold text-slate-900 font-mono">
             14 <span className="text-xs font-medium text-slate-500">Exceptions</span>
           </div>
-          <div className="text-[10px] text-slate-400 mt-1 flex items-center justify-between">
-            <span>Enforced</span>
-            <span className="font-semibold text-blue-600">6 Gated Clients</span>
-          </div>
         </div>
 
         {/* Card 5: PLAN BOUNDARIES */}
@@ -498,11 +476,7 @@ export const WfmsModulesControlPage: React.FC = () => {
             <Building2 className="w-3.5 h-3.5 text-slate-400" />
           </div>
           <div className="text-lg font-extrabold text-slate-900 font-mono">
-            3 <span className="text-xs font-medium text-slate-500">Tiers Enforced</span>
-          </div>
-          <div className="text-[10px] text-slate-400 mt-1 flex items-center justify-between">
-            <span>Essential / Growth / Ent</span>
-            <span className="font-semibold text-slate-600">4 / 7 / 9 max</span>
+            3 <span className="text-xs font-medium text-slate-500">Tiers</span>
           </div>
         </div>
 
@@ -513,11 +487,7 @@ export const WfmsModulesControlPage: React.FC = () => {
             <Sparkles className="w-3.5 h-3.5 text-amber-500" />
           </div>
           <div className="text-lg font-extrabold text-slate-900 font-mono">
-            {stagedChangesCount} <span className="text-xs font-medium text-amber-600">Staged Ready</span>
-          </div>
-          <div className="text-[10px] text-slate-400 mt-1 flex items-center justify-between">
-            <span>Pending</span>
-            <span className="font-semibold text-amber-600">Requires Apply</span>
+            {stagedChangesCount} <span className="text-xs font-medium text-amber-600">Staged</span>
           </div>
         </div>
       </div>
@@ -529,7 +499,7 @@ export const WfmsModulesControlPage: React.FC = () => {
           className="flex items-center space-x-1.5 px-3 py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 rounded-lg text-xs font-semibold shadow-2xs transition-colors"
         >
           <Sliders className="w-3.5 h-3.5 text-slate-500" />
-          <span>Configure Global Modules</span>
+          <span>Configure</span>
         </button>
 
         <button
@@ -545,7 +515,7 @@ export const WfmsModulesControlPage: React.FC = () => {
           className="flex items-center space-x-1.5 px-3 py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 rounded-lg text-xs font-semibold shadow-2xs transition-colors"
         >
           <Building2 className="w-3.5 h-3.5 text-blue-600" />
-          <span>Manage Tenant Overrides</span>
+          <span>Overrides</span>
         </button>
 
         <button
@@ -559,7 +529,7 @@ export const WfmsModulesControlPage: React.FC = () => {
           className="flex items-center space-x-1.5 px-3 py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 rounded-lg text-xs font-semibold shadow-2xs transition-colors"
         >
           <RotateCcw className="w-3.5 h-3.5 text-slate-500" />
-          <span>Reset to Default</span>
+          <span>Reset</span>
         </button>
 
         <button
@@ -572,7 +542,7 @@ export const WfmsModulesControlPage: React.FC = () => {
           }`}
         >
           <Check className="w-3.5 h-3.5" />
-          <span>Apply Changes ({stagedChangesCount} Staged)</span>
+          <span>Apply ({stagedChangesCount})</span>
         </button>
 
         <button
@@ -580,7 +550,7 @@ export const WfmsModulesControlPage: React.FC = () => {
           className="flex items-center space-x-1.5 px-3 py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 rounded-lg text-xs font-semibold shadow-2xs transition-colors ml-auto"
         >
           <FileCheck2 className="w-3.5 h-3.5 text-slate-500" />
-          <span>View Audit Logs</span>
+          <span>Audit Logs</span>
         </button>
       </div>
 
@@ -596,7 +566,7 @@ export const WfmsModulesControlPage: React.FC = () => {
             }`}
           >
             <Sliders className="w-3.5 h-3.5" />
-            <span>Global Module Toggles (9)</span>
+            <span>Global Toggles (9)</span>
           </button>
 
           <button
@@ -608,7 +578,7 @@ export const WfmsModulesControlPage: React.FC = () => {
             }`}
           >
             <Building2 className="w-3.5 h-3.5" />
-            <span>Tenant Module Overrides (14)</span>
+            <span>Tenant Overrides (14)</span>
           </button>
 
           <button
@@ -620,7 +590,7 @@ export const WfmsModulesControlPage: React.FC = () => {
             }`}
           >
             <Layers className="w-3.5 h-3.5" />
-            <span>Module Dependency Graph</span>
+            <span>Dependency Graph</span>
           </button>
 
           <button
@@ -632,12 +602,12 @@ export const WfmsModulesControlPage: React.FC = () => {
             }`}
           >
             <Activity className="w-3.5 h-3.5 text-emerald-600" />
-            <span>Status &amp; Real-time Monitoring</span>
+            <span>Monitoring</span>
           </button>
         </div>
 
         <div className="flex items-center space-x-2 text-[11px] text-slate-500">
-          <span>Auto-sync interval: 30s</span>
+          <span>Auto-sync: 30s</span>
           <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
         </div>
       </div>
@@ -652,11 +622,8 @@ export const WfmsModulesControlPage: React.FC = () => {
               <div>
                 <h3 className="text-xs font-extrabold text-slate-900 tracking-tight flex items-center space-x-2">
                   <Layers className="w-4 h-4 text-blue-600" />
-                  <span>Platform Canonical WFMS Modules Registry</span>
+                  <span>Modules Registry</span>
                 </h3>
-                <p className="text-[11px] text-slate-400 mt-0.5">
-                  Core definitions compiled from findingroots.wfms.spec_v4
-                </p>
               </div>
 
               <div className="flex items-center space-x-2">
@@ -689,7 +656,7 @@ export const WfmsModulesControlPage: React.FC = () => {
                       <input type="checkbox" className="rounded border-slate-300 text-blue-600 focus:ring-0" />
                     </th>
                     <th className="px-3 py-2.5">ID</th>
-                    <th className="px-3 py-2.5">WFMS Module &amp; Details</th>
+                    <th className="px-3 py-2.5">WFMS Module</th>
                     <th className="px-3 py-2.5 text-center">Global Toggle</th>
                     <th className="px-3 py-2.5">Entitlement</th>
                     <th className="px-3 py-2.5">Dependencies</th>
@@ -723,8 +690,8 @@ export const WfmsModulesControlPage: React.FC = () => {
                         </td>
 
                         <td className="px-3 py-3">
-                          <div className="flex items-start space-x-2.5">
-                            <div className="w-7 h-7 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0 mt-0.5 border border-blue-100">
+                          <div className="flex items-center space-x-2.5">
+                            <div className="w-7 h-7 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0 border border-blue-100">
                               <IconComponent className="w-4 h-4" />
                             </div>
                             <div className="min-w-0">
@@ -738,9 +705,6 @@ export const WfmsModulesControlPage: React.FC = () => {
                                   </span>
                                 )}
                               </div>
-                              <p className="text-[10px] text-slate-400 truncate mt-0.5 max-w-[200px]">
-                                {mod.details}
-                              </p>
                             </div>
                           </div>
                         </td>
@@ -799,11 +763,8 @@ export const WfmsModulesControlPage: React.FC = () => {
               <div>
                 <h3 className="text-xs font-extrabold text-slate-900 tracking-tight flex items-center space-x-2">
                   <Sliders className="w-4 h-4 text-blue-600" />
-                  <span>Tenant-Specific Overrides Preview</span>
+                  <span>Tenant Overrides</span>
                 </h3>
-                <p className="text-[11px] text-slate-400 mt-0.5">
-                  Direct exceptions overriding subscription defaults
-                </p>
               </div>
 
               <div className="flex items-center space-x-2">
@@ -812,7 +773,7 @@ export const WfmsModulesControlPage: React.FC = () => {
                   onChange={(e) => setSelectedFilterTenant(e.target.value)}
                   className="text-xs border border-slate-200 rounded-lg px-2.5 py-1 text-slate-700 bg-white"
                 >
-                  <option value="ALL">All Override Tenants (6 Clients)</option>
+                  <option value="ALL">All Overrides (6 Clients)</option>
                   <option value="CL-084">CL-084: Nexus Omni</option>
                   <option value="CL-019">CL-019: Biologix</option>
                   <option value="CL-104">CL-104: Helios</option>
@@ -823,7 +784,7 @@ export const WfmsModulesControlPage: React.FC = () => {
                   className="flex items-center space-x-1 px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold"
                 >
                   <Plus className="w-3 h-3" />
-                  <span>New Override Rule</span>
+                  <span>Add Rule</span>
                 </button>
               </div>
             </div>
@@ -946,9 +907,6 @@ export const WfmsModulesControlPage: React.FC = () => {
                 <span className="text-xs font-bold text-slate-900 block">
                   Global System Availability
                 </span>
-                <span className="text-[10px] text-slate-500">
-                  Toggles master presence across all cluster gates
-                </span>
               </div>
 
               <button
@@ -1013,20 +971,17 @@ export const WfmsModulesControlPage: React.FC = () => {
               </div>
             </div>
 
-            {/* Warning Card: Hard Dependencies Bound */}
-            <div className="p-3 bg-amber-50/80 border border-amber-200 rounded-xl flex items-start space-x-2.5">
-              <AlertTriangle className="w-4 h-4 text-amber-600 mt-0.5 shrink-0" />
-              <div className="text-[11px] text-amber-900 leading-relaxed">
-                <strong className="block font-bold">Hard Dependencies Bound</strong>
-                Requires People Mgmt (MOD-04) &amp; Attendance (MOD-05). Disabling this module will immediately impact 14 dependent client workflows and lock active appraisal reviews.
-              </div>
+            {/* Warning Card */}
+            <div className="p-2.5 bg-amber-50/80 border border-amber-200 rounded-lg flex items-center space-x-2 text-xs text-amber-900 font-semibold">
+              <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+              <span>Requires People Mgmt &amp; Attendance</span>
             </div>
           </div>
 
           {/* SECTION B: MULTI-TENANT RULE ENFORCEMENT */}
           <div className="space-y-3 pt-3 border-t border-slate-100">
             <h4 className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">
-              B. Multi-Tenant Rule Enforcement
+              B. Rule Enforcement
             </h4>
 
             {/* Formula Box */}
@@ -1036,7 +991,7 @@ export const WfmsModulesControlPage: React.FC = () => {
 
             {/* Overrides breakdown */}
             <div className="flex items-center justify-between text-xs pt-1">
-              <span className="font-bold text-slate-700">Active Overrides Breakdown</span>
+              <span className="font-bold text-slate-700">Overrides</span>
               <span className="text-[11px] font-mono text-blue-600 font-bold">4 Active Rules</span>
             </div>
 
@@ -1055,17 +1010,14 @@ export const WfmsModulesControlPage: React.FC = () => {
           {/* SECTION C: MAINTENANCE & DIAGNOSTICS */}
           <div className="space-y-3 pt-3 border-t border-slate-100">
             <h4 className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">
-              C. Maintenance &amp; Diagnostics
+              C. Maintenance
             </h4>
 
             {/* Maintenance Mode Switch */}
             <div className="flex items-center justify-between bg-slate-50 p-2.5 rounded-lg border border-slate-200">
               <div>
                 <span className="text-xs font-bold text-slate-800 block">
-                  Module Maintenance Mode
-                </span>
-                <span className="text-[10px] text-slate-400">
-                  Temporarily returns HTTP 503 for non-superadmins
+                  Maintenance Mode
                 </span>
               </div>
               <button
@@ -1086,18 +1038,18 @@ export const WfmsModulesControlPage: React.FC = () => {
             {/* Diagnostic Details */}
             <div className="space-y-1.5 text-[10px] text-slate-500">
               <div className="flex justify-between">
-                <span className="text-slate-400">Microservice Endpoint:</span>
+                <span className="text-slate-400">Microservice:</span>
                 <span className="font-mono text-slate-700 font-bold">{selectedModule.endpoint}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-slate-400">Gateway Health:</span>
+                <span className="text-slate-400">Gateway:</span>
                 <span className="text-emerald-600 font-semibold flex items-center space-x-1">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                  <span>Healthy (12ms latency)</span>
+                  <span>Healthy (12ms)</span>
                 </span>
               </div>
               <div className="flex justify-between">
-                <span className="text-slate-400">Database Partitions:</span>
+                <span className="text-slate-400">Database:</span>
                 <span className="font-mono text-slate-700">{selectedModule.dbCollections.join(', ')}</span>
               </div>
             </div>
@@ -1121,7 +1073,7 @@ export const WfmsModulesControlPage: React.FC = () => {
               className="w-full py-2 bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 rounded-lg text-xs font-semibold transition-colors flex items-center justify-center space-x-1.5"
             >
               <Server className="w-3.5 h-3.5 text-slate-500" />
-              <span>Staging Sandbox Test</span>
+              <span>Sandbox Test</span>
             </button>
 
             <button
@@ -1133,7 +1085,7 @@ export const WfmsModulesControlPage: React.FC = () => {
               className="w-full py-2 bg-white hover:bg-rose-50 text-rose-600 border border-rose-200 rounded-lg text-xs font-bold transition-colors flex items-center justify-center space-x-1.5"
             >
               <ShieldAlert className="w-3.5 h-3.5 text-rose-600" />
-              <span>Disable Globally (Affects 78 Tenants)</span>
+              <span>Disable Globally</span>
             </button>
           </div>
 
@@ -1351,3 +1303,4 @@ export const WfmsModulesControlPage: React.FC = () => {
   );
 };
 export default WfmsModulesControlPage;
+

@@ -15,8 +15,7 @@ import {
   Check,
   X,
   Radio,
-  Sliders,
-  AlertCircle
+  Sliders
 } from 'lucide-react';
 import { Modal } from '../../../components/common/Modal';
 
@@ -388,22 +387,18 @@ export const UsersRbacPage: React.FC = () => {
 
           <div className="flex items-center space-x-3 mt-1">
             <h2 className="text-xl font-extrabold text-slate-900 tracking-tight">
-              User &amp; Access (RBAC) Management
+              User &amp; Access (RBAC)
             </h2>
             <span className="text-[10px] bg-blue-50 text-blue-700 font-bold px-2 py-0.5 rounded-full border border-blue-200">
-              Multi-Company Security
+              Multi-Company
             </span>
           </div>
-
-          <p className="text-xs text-slate-500 mt-1">
-            Manage all system users, technical team, company admins, employee roles, and permissions across all companies.
-          </p>
         </div>
 
         <div className="flex items-center space-x-2">
           <span className="inline-flex items-center space-x-1.5 px-2.5 py-1 bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold rounded-lg">
             <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-            <span>Security Rules Working: Live</span>
+            <span>Live</span>
           </span>
         </div>
       </div>
@@ -418,9 +413,8 @@ export const UsersRbacPage: React.FC = () => {
           </div>
           <div className="mt-1">
             <span className="text-xl font-extrabold text-slate-900">4,210</span>
-            <span className="text-[10px] text-emerald-600 font-bold ml-1">+142 this mo</span>
+            <span className="text-[10px] text-emerald-600 font-bold ml-1">+142</span>
           </div>
-          <p className="text-[10px] text-slate-400 mt-1">Platform &amp; Clients</p>
         </div>
 
         {/* Active Users */}
@@ -431,22 +425,20 @@ export const UsersRbacPage: React.FC = () => {
           </div>
           <div className="mt-1">
             <span className="text-xl font-extrabold text-slate-900">3,980</span>
-            <span className="text-[10px] text-emerald-600 font-bold ml-1">94.5% rate</span>
+            <span className="text-[10px] text-emerald-600 font-bold ml-1">94.5%</span>
           </div>
-          <p className="text-[10px] text-slate-400 mt-1">84 client companies</p>
         </div>
 
         {/* Pending Invites */}
         <div className="bg-white p-3 rounded-xl border border-slate-200 shadow-xs">
           <div className="flex items-center justify-between text-amber-600">
-            <span className="text-[10px] uppercase font-bold tracking-wider">Pending Invites</span>
+            <span className="text-[10px] uppercase font-bold tracking-wider">Pending</span>
             <Clock className="w-3.5 h-3.5" />
           </div>
           <div className="mt-1">
             <span className="text-xl font-extrabold text-slate-900">48</span>
             <span className="text-[10px] text-amber-600 font-bold ml-1">Waiting</span>
           </div>
-          <p className="text-[10px] text-slate-400 mt-1">Setup link sent</p>
         </div>
 
         {/* Platform Admins */}
@@ -457,9 +449,8 @@ export const UsersRbacPage: React.FC = () => {
           </div>
           <div className="mt-1">
             <span className="text-xl font-extrabold text-slate-900">12</span>
-            <span className="text-[10px] text-slate-400 font-bold ml-1">Finding Roots</span>
+            <span className="text-[10px] text-slate-400 font-bold ml-1">Admin</span>
           </div>
-          <p className="text-[10px] text-slate-400 mt-1">Super Admin &amp; Staff</p>
         </div>
 
         {/* Tech Users */}
@@ -470,9 +461,8 @@ export const UsersRbacPage: React.FC = () => {
           </div>
           <div className="mt-1">
             <span className="text-xl font-extrabold text-slate-900">24</span>
-            <span className="text-[10px] text-slate-400 font-bold ml-1">Engineers</span>
+            <span className="text-[10px] text-slate-400 font-bold ml-1">Tech</span>
           </div>
-          <p className="text-[10px] text-slate-400 mt-1">Diagnostic tools</p>
         </div>
 
         {/* Client Admins */}
@@ -483,9 +473,8 @@ export const UsersRbacPage: React.FC = () => {
           </div>
           <div className="mt-1">
             <span className="text-xl font-extrabold text-slate-900">168</span>
-            <span className="text-[10px] text-slate-400 font-bold ml-1">84 Orgs</span>
+            <span className="text-[10px] text-slate-400 font-bold ml-1">Orgs</span>
           </div>
-          <p className="text-[10px] text-slate-400 mt-1">Company Super Admins</p>
         </div>
 
         {/* Suspended */}
@@ -498,7 +487,6 @@ export const UsersRbacPage: React.FC = () => {
             <span className="text-xl font-extrabold text-rose-700">8</span>
             <span className="text-[10px] text-rose-600 font-bold ml-1">Locked</span>
           </div>
-          <p className="text-[10px] text-slate-400 mt-1">Wrong password hold</p>
         </div>
       </div>
 
@@ -981,9 +969,6 @@ export const UsersRbacPage: React.FC = () => {
               <KeyRound className="w-4 h-4 text-blue-600" />
               <span>Roles &amp; Permissions Matrix</span>
             </h3>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Standard access levels and actions for every role in the system.
-            </p>
           </div>
 
           <div className="flex items-center space-x-2">
@@ -991,7 +976,7 @@ export const UsersRbacPage: React.FC = () => {
               onClick={() => setIsCreateRoleModalOpen(true)}
               className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-lg text-xs"
             >
-              + Create Custom Role
+              + Create Role
             </button>
             <button
               onClick={handleResetRolesMatrix}
@@ -1000,14 +985,6 @@ export const UsersRbacPage: React.FC = () => {
               Reset to Default
             </button>
           </div>
-        </div>
-
-        {/* Notice Banner */}
-        <div className="p-3 bg-blue-50/70 border border-blue-200 rounded-lg text-xs text-blue-900 flex items-start space-x-2">
-          <AlertCircle className="w-4 h-4 text-blue-600 mt-0.5 shrink-0" />
-          <p>
-            <strong>Rule:</strong> Technical users cannot view client money or company data. Company Admins can only see their own company and cannot touch platform data.
-          </p>
         </div>
 
         {/* Permissions Table */}

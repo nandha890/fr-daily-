@@ -21,10 +21,7 @@ export const SubscriptionsPage: React.FC = () => {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Subscription Plans &amp; Tiers</h1>
-        <p className="text-xs text-slate-500 mt-1">
-          Configure FR DAILY subscription tiers, active module allocations, and commercial quotas.
-        </p>
+        <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Subscription Plans</h1>
       </div>
 
       {isLoading ? (
@@ -61,7 +58,6 @@ export const SubscriptionsPage: React.FC = () => {
                   </div>
 
                   <h3 className="text-lg font-bold text-slate-900">{plan.name}</h3>
-                  <p className="text-xs text-slate-500 mt-1 min-h-[32px]">{plan.description}</p>
 
                   <div className="mt-4 pb-4 border-b border-slate-100">
                     <span className="text-3xl font-extrabold text-slate-900">${plan.priceMonthly}</span>
@@ -84,12 +80,6 @@ export const SubscriptionsPage: React.FC = () => {
                       ))}
                     </ul>
                   </div>
-                </div>
-
-                <div className="mt-6 pt-4 border-t border-slate-100">
-                  <span className="text-xs font-semibold text-slate-400 block text-center">
-                    Plan Code: <code className="text-slate-700">{plan.planCode}</code>
-                  </span>
                 </div>
               </div>
             );

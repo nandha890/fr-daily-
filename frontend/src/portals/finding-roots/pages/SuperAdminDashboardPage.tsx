@@ -213,11 +213,8 @@ export const SuperAdminDashboardPage: React.FC = () => {
       {/* 2. WELCOME BANNER */}
       <div>
         <h2 className="text-xl font-extrabold text-slate-900 tracking-tight">
-          Welcome, Super Admin — Platform Overview &amp; Multi-Tenant Control
+          Super Admin Dashboard
         </h2>
-        <p className="text-xs text-slate-500 mt-1">
-          Global cluster state across 84 enterprise tenants, 68,420 provisioned workforce records, and 9 canonical WFMS services.
-        </p>
       </div>
 
       {/* 3. QUICK EXECUTION ENGINE (ACTION BUTTONS BAR) */}
@@ -228,7 +225,7 @@ export const SuperAdminDashboardPage: React.FC = () => {
             className="inline-flex items-center space-x-1.5 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-lg shadow-xs transition-colors"
           >
             <Plus className="w-3.5 h-3.5" />
-            <span>Add New Client</span>
+            <span>Add Client</span>
           </button>
           <button
             onClick={() => setIsCreatePlanModalOpen(true)}
@@ -249,21 +246,21 @@ export const SuperAdminDashboardPage: React.FC = () => {
             className="inline-flex items-center space-x-1.5 px-3 py-1.5 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-lg shadow-xs transition-colors"
           >
             <ShieldCheck className="w-3.5 h-3.5 text-slate-500" />
-            <span>Manage Roles &amp; Permissions</span>
+            <span>Roles &amp; Permissions</span>
           </Link>
           <Link
             to="/portal/finding-roots/monitoring"
             className="inline-flex items-center space-x-1.5 px-3 py-1.5 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-lg shadow-xs transition-colors"
           >
             <FileText className="w-3.5 h-3.5 text-slate-500" />
-            <span>View Reports</span>
+            <span>Reports</span>
           </Link>
         </div>
 
         <div className="flex items-center space-x-2">
           <span className="inline-flex items-center space-x-1.5 px-2.5 py-1 bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold rounded-lg">
             <Server className="w-3.5 h-3.5 text-emerald-600" />
-            <span>System Health (18 Nodes)</span>
+            <span>Health: 18 Nodes Online</span>
           </span>
         </div>
       </div>
@@ -276,11 +273,8 @@ export const SuperAdminDashboardPage: React.FC = () => {
             <p className="text-[10px] uppercase font-bold text-slate-400 tracking-wider">Total Clients</p>
             <div className="flex items-baseline space-x-1.5 mt-1">
               <span className="text-xl font-extrabold text-slate-900">84</span>
-              <span className="text-[10px] text-emerald-600 font-bold">+4 this mo</span>
+              <span className="text-[10px] text-emerald-600 font-bold">+4</span>
             </div>
-            <p className="text-[11px] text-slate-500 mt-1 leading-tight">
-              Registered legal client organizations on multi-tenant state.
-            </p>
           </div>
           <Link to="/portal/finding-roots/clients" className="text-[11px] font-bold text-blue-600 hover:underline mt-3 flex items-center">
             View All Clients &rarr;
@@ -293,11 +287,8 @@ export const SuperAdminDashboardPage: React.FC = () => {
             <p className="text-[10px] uppercase font-bold text-slate-400 tracking-wider">Active Clients</p>
             <div className="flex items-baseline space-x-1.5 mt-1">
               <span className="text-xl font-extrabold text-slate-900">78</span>
-              <span className="text-[10px] text-emerald-600 font-bold">92.8% SLA Safe</span>
+              <span className="text-[10px] text-emerald-600 font-bold">92.8%</span>
             </div>
-            <p className="text-[11px] text-slate-500 mt-1 leading-tight">
-              Operating within normal contract and resource limits.
-            </p>
           </div>
           <Link to="/portal/finding-roots/clients" className="text-[11px] font-bold text-emerald-600 hover:underline mt-3 flex items-center">
             View Active Clients &rarr;
@@ -310,11 +301,8 @@ export const SuperAdminDashboardPage: React.FC = () => {
             <p className="text-[10px] uppercase font-bold text-slate-400 tracking-wider">Total Users</p>
             <div className="flex items-baseline space-x-1.5 mt-1">
               <span className="text-xl font-extrabold text-slate-900">4,210</span>
-              <span className="text-[10px] text-blue-600 font-bold">Ops &amp; Admins</span>
+              <span className="text-[10px] text-blue-600 font-bold">Active</span>
             </div>
-            <p className="text-[11px] text-slate-500 mt-1 leading-tight">
-              Client Admins, Tech Operators, privileged personnel.
-            </p>
           </div>
           <Link to="/portal/finding-roots/monitoring" className="text-[11px] font-bold text-blue-600 hover:underline mt-3 flex items-center">
             View All Users &rarr;
@@ -327,11 +315,8 @@ export const SuperAdminDashboardPage: React.FC = () => {
             <p className="text-[10px] uppercase font-bold text-amber-700 tracking-wider">Expiring Subscriptions</p>
             <div className="flex items-baseline space-x-1.5 mt-1">
               <span className="text-xl font-extrabold text-amber-900">6</span>
-              <span className="text-[10px] text-amber-700 font-bold">&lt;30 Days ($42K ARR)</span>
+              <span className="text-[10px] text-amber-700 font-bold">&lt;30 Days</span>
             </div>
-            <p className="text-[11px] text-amber-800/80 mt-1 leading-tight">
-              Renewal invoices drafted; sequences triggered.
-            </p>
           </div>
           <Link to="/portal/finding-roots/subscriptions" className="text-[11px] font-bold text-amber-800 hover:underline mt-3 flex items-center">
             View Expiring &rarr;
@@ -344,11 +329,8 @@ export const SuperAdminDashboardPage: React.FC = () => {
             <p className="text-[10px] uppercase font-bold text-slate-400 tracking-wider">Pending Approvals</p>
             <div className="flex items-baseline space-x-1.5 mt-1">
               <span className="text-xl font-extrabold text-slate-900">5</span>
-              <span className="text-[10px] text-purple-600 font-bold">Quotas &amp; Upgrades</span>
+              <span className="text-[10px] text-purple-600 font-bold">In Review</span>
             </div>
-            <p className="text-[11px] text-slate-500 mt-1 leading-tight">
-              Seat expansions, API tier upgrades and custom exports.
-            </p>
           </div>
           <Link to="/portal/finding-roots/clients" className="text-[11px] font-bold text-purple-600 hover:underline mt-3 flex items-center">
             Review Pending &rarr;
@@ -361,11 +343,8 @@ export const SuperAdminDashboardPage: React.FC = () => {
             <p className="text-[10px] uppercase font-bold text-slate-400 tracking-wider">Total Employees</p>
             <div className="flex items-baseline space-x-1.5 mt-1">
               <span className="text-xl font-extrabold text-slate-900">68,420</span>
-              <span className="text-[10px] text-emerald-600 font-bold">+1,240 W-o-W</span>
+              <span className="text-[10px] text-emerald-600 font-bold">+1,240</span>
             </div>
-            <p className="text-[11px] text-slate-500 mt-1 leading-tight">
-              Active workforce profiles managed inside daily tenant operations.
-            </p>
           </div>
           <Link to="/portal/finding-roots/monitoring" className="text-[11px] font-bold text-emerald-600 hover:underline mt-3 flex items-center">
             View Employees &rarr;
@@ -378,14 +357,11 @@ export const SuperAdminDashboardPage: React.FC = () => {
             <p className="text-[10px] uppercase font-bold text-slate-400 tracking-wider">System Status</p>
             <div className="flex items-baseline space-x-1.5 mt-1">
               <span className="text-xl font-extrabold text-emerald-600">99.98%</span>
-              <span className="text-[10px] text-slate-600 font-bold">18 Pods Green</span>
+              <span className="text-[10px] text-slate-600 font-bold">Online</span>
             </div>
-            <p className="text-[11px] text-slate-500 mt-1 leading-tight">
-              Mesh latency: 26ms &bull; Zero P0/P1 incidents logged in 45 days.
-            </p>
           </div>
           <Link to="/portal/finding-roots/maintenance" className="text-[11px] font-bold text-emerald-600 hover:underline mt-3 flex items-center">
-            View System Health &rarr;
+            View Health &rarr;
           </Link>
         </div>
       </div>
@@ -396,15 +372,12 @@ export const SuperAdminDashboardPage: React.FC = () => {
           <div>
             <h3 className="text-sm font-bold text-slate-900 tracking-tight flex items-center gap-2">
               <Layers className="w-4 h-4 text-emerald-600" />
-              <span>WFMS Canonical Module Mesh Control</span>
+              <span>System Modules</span>
             </h3>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Global capability registry across 9 core workforce domains. Changes here reflect instantaneously in client tenant feature flags.
-            </p>
           </div>
           <span className="inline-flex items-center space-x-1.5 px-3 py-1 bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold rounded-full">
             <span className="w-2 h-2 rounded-full bg-emerald-500" />
-            <span>Global Override Status: 9 / 9 Active</span>
+            <span>9 / 9 Active</span>
           </span>
         </div>
 
@@ -421,7 +394,6 @@ export const SuperAdminDashboardPage: React.FC = () => {
             >
               <div>
                 <p className="text-xs font-bold text-slate-900 leading-tight">{m.name}</p>
-                <p className="text-[10px] text-slate-400 mt-0.5 line-clamp-1">{m.shortDesc}</p>
               </div>
 
               <div className="mt-3 pt-2 border-t border-slate-200/60 flex items-center justify-between">
@@ -435,7 +407,7 @@ export const SuperAdminDashboardPage: React.FC = () => {
                   className={`w-7 h-4 rounded-full transition-colors relative flex items-center px-0.5 ${
                     m.enabled ? 'bg-emerald-600' : 'bg-slate-300'
                   }`}
-                  title={m.enabled ? 'Disable Module Globally' : 'Enable Module Globally'}
+                  title={m.enabled ? 'Turn Off' : 'Turn On'}
                 >
                   <span
                     className={`w-3 h-3 rounded-full bg-white transition-transform ${
@@ -454,11 +426,8 @@ export const SuperAdminDashboardPage: React.FC = () => {
         <div className="p-4 border-b border-slate-200 flex flex-col md:flex-row items-center justify-between gap-3">
           <div>
             <h3 className="text-sm font-bold text-slate-900 tracking-tight">
-              Client Organization Fleet Management
+              Client Companies
             </h3>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Real-time provision status, tenant administrators, employee counts, plan packages and immediate actions.
-            </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5 w-full md:w-auto">

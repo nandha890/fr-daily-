@@ -406,15 +406,12 @@ export const ClientsPage: React.FC = () => {
           </div>
           <div className="flex items-center space-x-3 mt-1">
             <h2 className="text-xl font-extrabold text-slate-900 tracking-tight">
-              Client &amp; Company Management
+              Client Management
             </h2>
             <span className="text-[10px] bg-blue-50 text-blue-700 font-bold px-2 py-0.5 rounded-full border border-blue-200">
-              Multi-Company System
+              Multi-Company
             </span>
           </div>
-          <p className="text-xs text-slate-500 mt-1">
-            Add, inspect, configure, and manage client companies, their isolated databases, and company admin access.
-          </p>
         </div>
 
         {/* Action Buttons Top Right */}
@@ -448,7 +445,7 @@ export const ClientsPage: React.FC = () => {
             }}
             className="inline-flex items-center space-x-1.5 px-3 py-1.5 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-lg shadow-xs transition-colors"
           >
-            <span>Batch Actions ({selectedIds.length})</span>
+            <span>Batch ({selectedIds.length})</span>
           </button>
 
           <button
@@ -456,7 +453,7 @@ export const ClientsPage: React.FC = () => {
             className="inline-flex items-center space-x-1.5 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-lg shadow-xs transition-colors"
           >
             <Plus className="w-3.5 h-3.5" />
-            <span>Add New Client</span>
+            <span>Add Client</span>
           </button>
         </div>
       </div>
@@ -471,75 +468,55 @@ export const ClientsPage: React.FC = () => {
           </div>
           <div className="flex items-baseline space-x-1.5 mt-2">
             <span className="text-2xl font-extrabold text-slate-900">84</span>
-            <span className="text-[10px] text-emerald-600 font-bold">+4 this month</span>
-          </div>
-          <div className="mt-2 pt-2 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
-            <span>Total Checked</span>
-            <span className="font-bold text-slate-700">100% Monitored</span>
+            <span className="text-[10px] text-emerald-600 font-bold">+4</span>
           </div>
         </div>
 
         {/* Card 2: Working Normal */}
         <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-xs flex flex-col justify-between">
           <div className="flex items-center justify-between text-emerald-600">
-            <span className="text-[10px] uppercase font-bold tracking-wider">Working Normal</span>
+            <span className="text-[10px] uppercase font-bold tracking-wider">Active</span>
             <CheckCircle2 className="w-4 h-4" />
           </div>
           <div className="flex items-baseline space-x-1.5 mt-2">
             <span className="text-2xl font-extrabold text-slate-900">78</span>
-            <span className="text-[10px] text-emerald-600 font-bold">92.9% rate</span>
-          </div>
-          <div className="mt-2 pt-2 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
-            <span>Uptime Health</span>
-            <span className="font-bold text-emerald-600">99.98% Up</span>
+            <span className="text-[10px] text-emerald-600 font-bold">92.9%</span>
           </div>
         </div>
 
         {/* Card 3: Needs Attention */}
         <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-xs flex flex-col justify-between">
           <div className="flex items-center justify-between text-amber-600">
-            <span className="text-[10px] uppercase font-bold tracking-wider">Needs Attention</span>
+            <span className="text-[10px] uppercase font-bold tracking-wider">Pending</span>
             <Clock className="w-4 h-4" />
           </div>
           <div className="flex items-baseline space-x-1.5 mt-2">
             <span className="text-2xl font-extrabold text-slate-900">4</span>
-            <span className="text-[10px] text-amber-600 font-bold">in Queue</span>
-          </div>
-          <div className="mt-2 pt-2 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
-            <span>Setup Checks</span>
-            <span className="font-bold text-amber-700">Pending Setup</span>
+            <span className="text-[10px] text-amber-600 font-bold">In Setup</span>
           </div>
         </div>
 
         {/* Card 4: Blocked / On Hold */}
         <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-xs flex flex-col justify-between">
           <div className="flex items-center justify-between text-rose-600">
-            <span className="text-[10px] uppercase font-bold tracking-wider">Blocked / On Hold</span>
+            <span className="text-[10px] uppercase font-bold tracking-wider">Suspended</span>
             <ShieldAlert className="w-4 h-4" />
           </div>
           <div className="flex items-baseline space-x-1.5 mt-2">
             <span className="text-2xl font-extrabold text-slate-900">2</span>
-            <span className="text-[10px] text-rose-600 font-bold">Billing Issue</span>
-          </div>
-          <div className="mt-2 pt-2 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
-            <span>Account Status</span>
-            <span className="font-bold text-rose-700">Isolated</span>
+            <span className="text-[10px] text-rose-600 font-bold">On Hold</span>
           </div>
         </div>
 
         {/* Card 5: Expiring Soon */}
         <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-xs flex flex-col justify-between">
           <div className="flex items-center justify-between text-blue-600">
-            <span className="text-[10px] uppercase font-bold tracking-wider">Expiring Soon</span>
+            <span className="text-[10px] uppercase font-bold tracking-wider">Expiring</span>
             <Calendar className="w-4 h-4" />
           </div>
           <div className="flex items-baseline space-x-1.5 mt-2">
             <span className="text-2xl font-extrabold text-slate-900">6</span>
-            <span className="text-[10px] text-blue-600 font-bold">&lt; 30 Days</span>
-          </div>
-          <div className="mt-2 pt-2 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
-            <span>Renewal Value</span>
-            <span className="font-bold text-slate-800">$42,500</span>
+            <span className="text-[10px] text-blue-600 font-bold">&lt;30 Days</span>
           </div>
         </div>
       </div>
