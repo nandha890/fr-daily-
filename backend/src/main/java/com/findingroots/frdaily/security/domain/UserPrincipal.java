@@ -16,6 +16,8 @@ import java.util.Set;
 @AllArgsConstructor
 public class UserPrincipal implements UserDetails {
 
+    private static final long serialVersionUID = 1L;
+
     private final String id;
     private final String email;
     private final String phone;

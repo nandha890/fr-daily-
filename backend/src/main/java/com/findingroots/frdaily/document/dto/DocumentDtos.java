@@ -47,11 +47,15 @@ public final class DocumentDtos {
         private String employeeId;
         private String title;
         private String documentType;
+        private String storageKey;
+        private String originalFileName;
         private String fileUrl;
         private long fileSize;
+        private long fileSizeBytes;
         private String contentType;
         private Instant uploadedAt;
         private String verificationStatus;
+        private String status;
         private String verifiedBy;
         private Instant verifiedAt;
         private String rejectionReason;

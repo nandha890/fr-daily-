@@ -2,6 +2,7 @@ package com.findingroots.frdaily.task.controller;
 
 import com.findingroots.frdaily.common.ApiResponse;
 import com.findingroots.frdaily.security.domain.UserPrincipal;
+import com.findingroots.frdaily.security.service.RoleHierarchyHelper;
 import com.findingroots.frdaily.subscription.annotation.RequiresModule;
 import com.findingroots.frdaily.subscription.domain.ModuleType;
 import com.findingroots.frdaily.task.dto.TaskDtos.*;
@@ -21,20 +22,22 @@ import java.util.List;
 @RequestMapping("/api/v1/tenant/tasks")
 @RequiredArgsConstructor
 @RequiresModule(ModuleType.TASK_MANAGEMENT)
-@Tag(name = "Task Management", description = "Endpoints for team priority tasks, Kanban workflows, and progress tracking")
+@Tag(name = "Task Management", description = "Endpoints for team priority tasks, Kanban workflows, and hierarchy assignment tracking")
 public class TaskController {
 
     private final TaskService taskService;
+    private final RoleHierarchyHelper roleHierarchyHelper;
 
     @PostMapping
-    @PreAuthorize("@perm.can(authentication, 'TASK_MANAGEMENT', 'EDIT')")
-    @Operation(summary = "Create Task", description = "Creates a new task and assigns it to a team member with priority and due date")
+    @PreAuthorize("@perm.can(authentication, 'TASK_MANAGEMENT', 'EDIT') or @perm.can(authentication, 'TASK_MANAGEMENT', 'USE')")
+    @Operation(summary = "Create Task", description = "Creates a task strictly within role assignment authority (Employees can self-assign)")
     public ResponseEntity<ApiResponse<TaskResponse>> createTask(
             @AuthenticationPrincipal UserPrincipal principal,
             @Valid @RequestBody CreateTaskRequest request) {
         String empId = principal.getEmployeeId() != null ? principal.getEmployeeId() : principal.getId();
+        String callerRole = roleHierarchyHelper.resolvePrincipalRole(principal);
         String name = principal.getFullName() != null ? principal.getFullName() : principal.getUsername();
-        TaskResponse response = taskService.createTask(empId, name, request);
+        TaskResponse response = taskService.createTask(empId, callerRole, name, request);
         return ResponseEntity.ok(ApiResponse.ok("Task created successfully", response));
     }
 
@@ -50,9 +53,12 @@ public class TaskController {
 
     @GetMapping
     @PreAuthorize("@perm.can(authentication, 'TASK_MANAGEMENT', 'VIEW')")
-    @Operation(summary = "List Organization Tasks", description = "Retrieves all team tasks across the organization")
-    public ResponseEntity<ApiResponse<List<TaskResponse>>> getAllTasks() {
-        List<TaskResponse> tasks = taskService.getAllTasks();
+    @Operation(summary = "List Organization Tasks", description = "Retrieves tasks visible to the authenticated role hierarchy")
+    public ResponseEntity<ApiResponse<List<TaskResponse>>> getAllTasks(
+            @AuthenticationPrincipal UserPrincipal principal) {
+        String empId = principal.getEmployeeId() != null ? principal.getEmployeeId() : principal.getId();
+        String callerRole = roleHierarchyHelper.resolvePrincipalRole(principal);
+        List<TaskResponse> tasks = taskService.getVisibleTasks(empId, callerRole);
         return ResponseEntity.ok(ApiResponse.ok(tasks));
     }
 
@@ -61,8 +67,11 @@ public class TaskController {
     @Operation(summary = "Update Task Status", description = "Updates task status (TODO, IN_PROGRESS, REVIEW, DONE) and percentage")
     public ResponseEntity<ApiResponse<TaskResponse>> updateStatus(
             @PathVariable String id,
+            @AuthenticationPrincipal UserPrincipal principal,
             @Valid @RequestBody UpdateTaskStatusRequest request) {
-        TaskResponse response = taskService.updateTaskStatus(id, request);
+        String empId = principal.getEmployeeId() != null ? principal.getEmployeeId() : principal.getId();
+        String callerRole = roleHierarchyHelper.resolvePrincipalRole(principal);
+        TaskResponse response = taskService.updateTaskStatus(id, empId, callerRole, request);
         return ResponseEntity.ok(ApiResponse.ok("Task status updated", response));
     }
 
@@ -74,3 +83,4 @@ public class TaskController {
         return ResponseEntity.ok(ApiResponse.ok("Task deleted successfully", null));
     }
 }
+

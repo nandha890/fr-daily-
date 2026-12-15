@@ -17,3 +17,4 @@ public interface TaskItemRepository extends MongoRepository<TaskItem, String> {
 
     List<TaskItem> findAllByOrderByCreatedAtDesc();
 }
+

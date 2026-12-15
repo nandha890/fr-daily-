@@ -1,6 +1,7 @@
 package com.findingroots.frdaily.document.controller;
 
 import com.findingroots.frdaily.common.ApiResponse;
+import com.findingroots.frdaily.document.domain.DocumentRecord;
 import com.findingroots.frdaily.document.dto.DocumentDtos.*;
 import com.findingroots.frdaily.document.service.DocumentService;
 import com.findingroots.frdaily.document.service.StorageService;
@@ -15,6 +16,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 
@@ -27,6 +29,18 @@ public class DocumentController {
 
     private final DocumentService documentService;
     private final StorageService storageService;
+
+    @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("@perm.can(authentication, 'ONBOARDING', 'EDIT') or @perm.can(authentication, 'ONBOARDING', 'USE')")
+    @Operation(summary = "Upload Multipart Employee Document")
+    public ResponseEntity<ApiResponse<DocumentResponse>> uploadMultipartDocument(
+            @RequestParam("file") MultipartFile file,
+            @RequestParam(required = false, defaultValue = "UNASSIGNED") String employeeId,
+            @RequestParam(required = false, defaultValue = "OTHER") String documentType,
+            @RequestParam(required = false) String title) {
+        DocumentResponse response = documentService.uploadMultipartDocument(employeeId, documentType, title, file);
+        return ResponseEntity.ok(ApiResponse.ok("Document uploaded successfully", response));
+    }
 
     @PostMapping("/upload")
     @PreAuthorize("@perm.can(authentication, 'ONBOARDING', 'EDIT')")
@@ -46,14 +60,35 @@ public class DocumentController {
         return ResponseEntity.ok(ApiResponse.ok(documents));
     }
 
-    @PatchMapping("/{id}/verify")
-    @PreAuthorize("@perm.can(authentication, 'ONBOARDING', 'CHANGE')")
+    @PatchMapping({"/{id}/verify", "/{id}/status"})
+    @PreAuthorize("@perm.can(authentication, 'ONBOARDING', 'CHANGE') or @perm.can(authentication, 'ONBOARDING', 'EDIT')")
     @Operation(summary = "Verify or Reject Document", description = "HR or Admin approval action to mark document as VERIFIED or REJECTED with feedback")
     public ResponseEntity<ApiResponse<DocumentResponse>> verifyDocument(
             @PathVariable String id,
             @Valid @RequestBody VerifyDocumentRequest request) {
         DocumentResponse response = documentService.verifyDocument(id, request);
         return ResponseEntity.ok(ApiResponse.ok("Document verification status updated", response));
+    }
+
+    @GetMapping("/{id}/file")
+    @PreAuthorize("@perm.can(authentication, 'ONBOARDING', 'VIEW')")
+    @Operation(summary = "Download Document by ID")
+    public ResponseEntity<byte[]> downloadDocumentById(@PathVariable String id) {
+        DocumentRecord doc = documentService.getDocumentEntity(id);
+        byte[] data = doc.getStorageKey() != null ? storageService.retrieveFile(doc.getStorageKey()) : new byte[0];
+        String name = (doc.getOriginalFileName() != null && !doc.getOriginalFileName().isBlank())
+                ? doc.getOriginalFileName().replaceAll("[\"\\r\\n]", "")
+                : "document.pdf";
+        MediaType mt = MediaType.APPLICATION_OCTET_STREAM;
+        if (doc.getContentType() != null && !doc.getContentType().isBlank()) {
+            try {
+                mt = MediaType.parseMediaType(doc.getContentType());
+            } catch (Exception ignored) {}
+        }
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + name + "\"")
+                .contentType(mt)
+                .body(data);
     }
 
     @GetMapping("/download/{tenantId}/{fileName}")

@@ -37,11 +37,28 @@ public class User {
 
     private String employeeId;
 
+    private String department;
+
+    private String designation;
+
+    private String reportingManagerId;
+
+    private String reportingManagerName;
+
     @Builder.Default
     private Set<Role> roles = new HashSet<>();
 
     @Builder.Default
+    private Set<String> modulePermissions = new HashSet<>();
+
+    @Builder.Default
     private boolean enabled = true;
+
+    @Builder.Default
+    private boolean signupCompleted = false;
+
+    @Builder.Default
+    private boolean rbacPreAuthorized = true;
 
     @Builder.Default
     private Instant createdAt = Instant.now();

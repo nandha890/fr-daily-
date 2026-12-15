@@ -11,3 +11,4 @@ public interface LeaveBalanceRepository extends MongoRepository<LeaveBalance, St
 
     Optional<LeaveBalance> findByEmployeeIdAndYear(String employeeId, int year);
 }
+

@@ -1,5 +1,8 @@
 package com.findingroots.frdaily.security.domain;
 
+import com.fasterxml.jackson.annotation.JsonCreator;
+import com.fasterxml.jackson.annotation.JsonValue;
+
 /**
  * All User Roles across Finding Roots Internal Staff and Client Organizations.
  */
@@ -37,6 +40,28 @@ public enum Role {
 
     public String getDescription() {
         return description;
+    }
+
+    @JsonValue
+    public String toValue() {
+        return this.name();
+    }
+
+    @JsonCreator
+    public static Role fromString(String value) {
+        if (value == null || value.trim().isEmpty()) {
+            return null;
+        }
+        String clean = value.trim();
+        if (clean.toUpperCase().startsWith("ROLE_")) {
+            clean = clean.substring(5);
+        }
+        for (Role role : Role.values()) {
+            if (role.name().equalsIgnoreCase(clean) || role.name().equalsIgnoreCase(value.trim())) {
+                return role;
+            }
+        }
+        throw new IllegalArgumentException("Unknown role: " + value);
     }
 }
 

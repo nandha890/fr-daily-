@@ -30,6 +30,8 @@ public class DocumentRecord {
 
     private String storageKey;
 
+    private String originalFileName;
+
     private String fileUrl;
 
     private long fileSize;

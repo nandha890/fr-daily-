@@ -24,15 +24,19 @@ apiClient.interceptors.request.use((config) => {
   return config;
 });
 
-// Response interceptor for token refresh or unauthorized redirect
+// Response interceptor: enforce strict session isolation (never auto-swap employee to admin)
 apiClient.interceptors.response.use(
   (response) => response,
-  (error) => {
-    if (error.response?.status === 401) {
-      // Clear token and let user sign in again if unauthenticated
-      if (!window.location.pathname.includes('/auth/login')) {
+  async (error) => {
+    const status = error.response?.status;
+    if (status === 401 && !window.location.pathname.startsWith('/auth/login') && window.location.pathname.startsWith('/portal/')) {
+      const token = localStorage.getItem('frdaily_token');
+      // Only clear clearly invalid/dummy tokens and prompt sign-in without cross-contaminating roles
+      if (!token || token.startsWith('jwt-auth-')) {
         localStorage.removeItem('frdaily_token');
         localStorage.removeItem('frdaily_user');
+        localStorage.removeItem('frdaily_tenant');
+        window.location.href = '/auth/login';
       }
     }
     return Promise.reject(error);
@@ -55,8 +59,15 @@ export interface UserProfile {
   fullName: string;
   tenantId: string;
   employeeId?: string;
+  department?: string;
+  designation?: string;
+  reportingManagerId?: string;
+  reportingManagerName?: string;
   roles: string[];
   permissions: string[];
+  modulePermissions?: string[];
+  enabled?: boolean;
+  signupCompleted?: boolean;
 }
 
 export interface AuthResponse {
@@ -143,7 +154,38 @@ export const authApi = {
     }
     return apiClient.post<ApiResponse<AuthResponse>>('/auth/login', { identifier, password }, config);
   },
+  register: (fullName: string, email: string, password: string, phone?: string, tenantId?: string) =>
+    apiClient.post<ApiResponse<AuthResponse>>('/auth/register', { fullName, email, password, phone, tenantId }),
+  toggleLoginAccess: (email: string, enabled: boolean) =>
+    apiClient.put<ApiResponse<boolean>>('/auth/login-access', null, { params: { email, enabled } }),
   me: () => apiClient.get<ApiResponse<UserProfile>>('/auth/me'),
+};
+
+// Tenant RBAC API Functions (Direct Frontend <-> Backend <-> MongoDB connection)
+export const rbacApi = {
+  listUsers: () => apiClient.get<ApiResponse<any[]>>('/tenant/rbac/users'),
+  grantAccess: (data: {
+    fullName: string;
+    email: string;
+    phone?: string;
+    department?: string;
+    designation?: string;
+    role?: string;
+    reportingManagerId?: string;
+    permissions?: string[];
+    initialPassword?: string;
+    loginAccess?: boolean;
+  }) => apiClient.post<ApiResponse<any>>('/tenant/rbac/grant', data),
+  toggleAccess: (email: string, enabled: boolean) =>
+    apiClient.put<ApiResponse<boolean>>('/tenant/rbac/access', { email, enabled }),
+  updatePermissions: (email: string, permissions: string[], role?: string, reportingManagerId?: string) =>
+    apiClient.put<ApiResponse<boolean>>('/tenant/rbac/permissions', { email, permissions, role, reportingManagerId }),
+  resetPassword: (email: string, newPassword: string) =>
+    apiClient.put<ApiResponse<boolean>>('/tenant/rbac/password', { email, newPassword }),
+  myPermissions: () => apiClient.get<ApiResponse<UserProfile>>('/tenant/rbac/my-permissions'),
+  getPreferences: () => apiClient.get<ApiResponse<{ dateFormat: 'IN' | 'US' }>>('/tenant/rbac/preferences'),
+  updatePreferences: (dateFormat: 'IN' | 'US') =>
+    apiClient.put<ApiResponse<{ dateFormat: 'IN' | 'US' }>>('/tenant/rbac/preferences', { dateFormat }),
 };
 
 // Platform API Functions
@@ -153,6 +195,8 @@ export const platformApi = {
     apiClient.post<ApiResponse<ClientOrganization>>('/platform/clients', clientData),
   updateClientStatus: (id: string, status: string) =>
     apiClient.patch<ApiResponse<ClientOrganization>>(`/platform/clients/${id}/status`, { status }),
+  deleteClient: (id: string) =>
+    apiClient.delete<ApiResponse<void>>(`/platform/clients/${id}`),
   assignPlan: (id: string, planCode: string) =>
     apiClient.post<ApiResponse<ClientOrganization>>(`/platform/clients/${id}/subscription`, { planCode }),
   toggleModule: (id: string, moduleType: string, enabled: boolean) =>
@@ -161,6 +205,7 @@ export const platformApi = {
   getMonitoringStats: () =>
     apiClient.get<ApiResponse<PlatformMonitoringStats>>('/platform/monitoring/stats'),
   getAuditLogs: () => apiClient.get<ApiResponse<AuditLog[]>>('/platform/monitoring/audit-logs'),
+  getPlatformUsers: () => apiClient.get<ApiResponse<UserProfile[]>>('/platform/monitoring/users'),
   getStorageStats: () =>
     apiClient.get<ApiResponse<DatabaseStorageStats[]>>('/platform/maintenance/storage-stats'),
   triggerBackup: (tenantSlug: string) =>
@@ -263,6 +308,8 @@ export const clientApi = {
   verifyDocument: (id: string, status: 'VERIFIED' | 'REJECTED', rejectionReason?: string) =>
     apiClient.patch<ApiResponse<DocumentRecord>>(`/tenant/documents/${id}/status`, { status, rejectionReason }),
   downloadDocumentUrl: (id: string) => `${API_BASE_URL}/tenant/documents/${id}/file`,
+  downloadDocumentBlob: (id: string) =>
+    apiClient.get<Blob>(`/tenant/documents/${id}/file`, { responseType: 'blob' }),
 
   // Onboarding
   getOnboardingChecklists: () => apiClient.get<ApiResponse<OnboardingChecklist[]>>('/tenant/onboarding'),
@@ -273,10 +320,10 @@ export const clientApi = {
   updateOnboardingTask: (employeeId: string, taskKey: string, completed: boolean) =>
     apiClient.patch<ApiResponse<OnboardingChecklist>>(`/tenant/onboarding/${employeeId}/tasks`, { taskKey, completed }),
 
-  // Phase 4: Attendance & Shifts
-  clockIn: (data?: { ipAddress?: string; location?: string; notes?: string }) =>
+  // Phase 4: Attendance & Shifts + Geofencing
+  clockIn: (data?: { ipAddress?: string; location?: string; notes?: string; latitude?: number; longitude?: number }) =>
     apiClient.post<ApiResponse<any>>('/tenant/attendance/clock-in', data || {}),
-  clockOut: (data?: { notes?: string }) =>
+  clockOut: (data?: { location?: string; notes?: string; latitude?: number; longitude?: number }) =>
     apiClient.post<ApiResponse<any>>('/tenant/attendance/clock-out', data || {}),
   getTodayAttendance: () =>
     apiClient.get<ApiResponse<any>>('/tenant/attendance/today'),
@@ -284,6 +331,17 @@ export const clientApi = {
     apiClient.get<ApiResponse<any[]>>('/tenant/attendance/my-history'),
   getDailyAttendanceLog: (date?: string) =>
     apiClient.get<ApiResponse<any[]>>('/tenant/attendance/daily-log', { params: date ? { date } : {} }),
+  getAllAttendanceLogs: () =>
+    apiClient.get<ApiResponse<any[]>>('/tenant/attendance/all-logs'),
+  getGeofenceConfig: () =>
+    apiClient.get<ApiResponse<any>>('/tenant/attendance/geofence'),
+  updateGeofenceConfig: (data: {
+    geofenceEnabled: boolean;
+    officeLocationName: string;
+    officeLatitude: number;
+    officeLongitude: number;
+    geofenceRadiusMeters: number;
+  }) => apiClient.put<ApiResponse<any>>('/tenant/attendance/geofence', data),
 
   // Phase 4: Leave Management
   applyLeave: (data: { leaveType: string; startDate: string; endDate: string; daysCount: number; reason: string }) =>
@@ -296,6 +354,8 @@ export const clientApi = {
     apiClient.get<ApiResponse<any[]>>('/tenant/leaves', { params: status ? { status } : {} }),
   reviewLeave: (id: string, action: 'APPROVE' | 'REJECT', notes?: string) =>
     apiClient.patch<ApiResponse<any>>(`/tenant/leaves/${id}/review`, { action, notes }),
+  auditRmLeave: (id: string, action: 'ACKNOWLEDGE' | 'FLAG', notes?: string) =>
+    apiClient.patch<ApiResponse<any>>(`/tenant/leaves/${id}/audit`, { action, notes }),
 
   // Phase 4: Tasks & Priorities
   createTask: (data: { title: string; description?: string; assignedTo: string; assignedToName?: string; priority?: string; dueDate?: string }) =>
@@ -324,4 +384,68 @@ export const clientApi = {
   },
   updateCandidateStage: (id: string, stage: string, rating?: number, notes?: string) =>
     apiClient.patch<ApiResponse<any>>(`/tenant/hiring/candidates/${id}/stage`, { stage, rating, notes }),
+};
+
+export interface TrainingAttachment {
+  id: string;
+  fileName: string;
+  contentType: string;
+  fileSize: number;
+  storageKey?: string;
+  downloadUrl: string;
+  uploadedAt?: string;
+}
+
+export interface TrainingCourse {
+  id: string;
+  title: string;
+  category: string;
+  duration: string;
+  enrolled: number;
+  progress: number;
+  status: string;
+  description: string;
+  courseUrl?: string | null;
+  attachments?: TrainingAttachment[];
+}
+
+export interface SaveTrainingCoursePayload {
+  title: string;
+  category?: string;
+  duration?: string;
+  enrolled?: number;
+  progress?: number;
+  status?: string;
+  description?: string;
+  courseUrl?: string | null;
+  attachments?: TrainingAttachment[];
+}
+
+export const trainingApi = {
+  listCourses: () => apiClient.get<ApiResponse<TrainingCourse[]>>('/tenant/training/courses'),
+  createCourse: (data: SaveTrainingCoursePayload) =>
+    apiClient.post<ApiResponse<TrainingCourse>>('/tenant/training/courses', data),
+  updateCourse: (id: string, data: SaveTrainingCoursePayload) =>
+    apiClient.put<ApiResponse<TrainingCourse>>(`/tenant/training/courses/${id}`, data),
+  updateProgress: (id: string, progress?: number, status?: string) =>
+    apiClient.patch<ApiResponse<TrainingCourse>>(`/tenant/training/courses/${id}/progress`, { progress, status }),
+  incrementEnrolled: (id: string) =>
+    apiClient.patch<ApiResponse<TrainingCourse>>(`/tenant/training/courses/${id}/enroll`),
+  deleteCourse: (id: string) => apiClient.delete<ApiResponse<void>>(`/tenant/training/courses/${id}`),
+  uploadAttachment: (file: File) => {
+    const formData = new FormData();
+    formData.append('file', file);
+    return apiClient.post<ApiResponse<TrainingAttachment>>('/tenant/training/attachments', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+  },
+  downloadAttachmentBlob: (downloadPath: string, fileName?: string) => {
+    const normalizedPath = downloadPath.startsWith('/api/v1')
+      ? downloadPath.replace(/^\/api\/v1/, '')
+      : downloadPath;
+    return apiClient.get<Blob>(normalizedPath, {
+      params: fileName ? { name: fileName } : undefined,
+      responseType: 'blob',
+    });
+  },
 };

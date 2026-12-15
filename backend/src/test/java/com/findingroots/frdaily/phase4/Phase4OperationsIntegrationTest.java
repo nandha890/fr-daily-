@@ -79,23 +79,28 @@ public class Phase4OperationsIntegrationTest {
             assertNotNull(applied.getId());
             assertEquals("PENDING_RM1", applied.getStatus());
 
-            // RM1 Approves
+            // Reporting Manager (CLIENT_RM1) Approves Employee Leave immediately -> must answer to Manager
             ReviewLeaveRequest reviewReq = new ReviewLeaveRequest();
             reviewReq.setAction("APPROVE");
-            reviewReq.setNotes("Approved by RM1");
-            LeaveResponse rm1Reviewed = leaveService.reviewLeave(applied.getId(), "CLIENT_RM1", "Alex RM1", reviewReq);
-            assertEquals("PENDING_RM2", rm1Reviewed.getStatus());
+            reviewReq.setNotes("Shift covered by backup operator; approved by RM1");
+            LeaveResponse rm1Approved = leaveService.reviewLeave(applied.getId(), "RM-01", "CLIENT_RM1", "Alex RM1", reviewReq);
+            assertEquals("APPROVED", rm1Approved.getStatus());
+            assertEquals("PENDING_MANAGER_REVIEW", rm1Approved.getRmAccountabilityStatus());
+            assertEquals("Shift covered by backup operator; approved by RM1", rm1Approved.getRmAccountabilityNote());
 
-            // RM2 / HR Final Approval
-            LeaveResponse finalApproved = leaveService.reviewLeave(applied.getId(), "CLIENT_HR", "Sarah HR", reviewReq);
-            assertEquals("APPROVED", finalApproved.getStatus());
+            // Manager (CLIENT_RM2) audits Reporting Manager's decision
+            AuditRmLeaveRequest auditReq = new AuditRmLeaveRequest();
+            auditReq.setAction("ACKNOWLEDGE");
+            auditReq.setNotes("Accountability explanation reviewed by Manager");
+            LeaveResponse audited = leaveService.auditRmLeaveDecision(applied.getId(), "CLIENT_RM2", "Vikram Manager", auditReq);
+            assertEquals("ACKNOWLEDGED_BY_MANAGER", audited.getRmAccountabilityStatus());
 
-            // Verify leave balance deducted
+            // Verify leave balance deducted on RM1 approval
             LeaveBalanceResponse afterBalance = leaveService.getLeaveBalance(testEmpId);
             assertEquals(10.0, afterBalance.getCasualAvailable());
             assertEquals(2.0, afterBalance.getCasualUsed());
 
-            // 3. TASK MANAGEMENT WORKFLOW
+            // 3. TASK MANAGEMENT WORKFLOW (Manager assigns to Employee; Employee self-assigns)
             CreateTaskRequest taskReq = new CreateTaskRequest();
             taskReq.setTitle("Deploy Microservice to Production");
             taskReq.setDescription("Verify health check endpoints and run smoke tests");
@@ -104,10 +109,20 @@ public class Phase4OperationsIntegrationTest {
             taskReq.setPriority("HIGH");
             taskReq.setDueDate(LocalDate.now().plusDays(5));
 
-            TaskResponse createdTask = taskService.createTask("MGR-01", "Marcus Manager", taskReq);
+            TaskResponse createdTask = taskService.createTask("MGR-01", "CLIENT_RM2", "Marcus Manager", taskReq);
             assertNotNull(createdTask.getId());
             assertEquals("TODO", createdTask.getStatus());
             assertEquals(0, createdTask.getProgressPercent());
+
+            // Employee self-assigns task
+            CreateTaskRequest selfTaskReq = new CreateTaskRequest();
+            selfTaskReq.setTitle("Update Personal Checklist");
+            selfTaskReq.setDescription("Self-assigned daily item");
+            selfTaskReq.setAssignedTo(testEmpId);
+            selfTaskReq.setAssignedToName("Test Engineer");
+            selfTaskReq.setPriority("LOW");
+            TaskResponse selfTask = taskService.createTask(testEmpId, "CLIENT_EMPLOYEE", "Test Engineer", selfTaskReq);
+            assertNotNull(selfTask.getId());
 
             UpdateTaskStatusRequest updateReq = new UpdateTaskStatusRequest();
             updateReq.setStatus("DONE");
@@ -164,3 +179,4 @@ public class Phase4OperationsIntegrationTest {
         }
     }
 }
+

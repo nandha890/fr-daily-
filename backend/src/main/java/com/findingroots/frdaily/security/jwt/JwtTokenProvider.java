@@ -113,7 +113,7 @@ public class JwtTokenProvider {
         @SuppressWarnings("unchecked")
         List<String> roleStrings = claims.get("roles", List.class);
         Set<Role> roles = (roleStrings != null) ? roleStrings.stream()
-                .map(Role::valueOf)
+                .map(Role::fromString)
                 .collect(Collectors.toSet()) : Set.of();
 
         return UserPrincipal.builder()

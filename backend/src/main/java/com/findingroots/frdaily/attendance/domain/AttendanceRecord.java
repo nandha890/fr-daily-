@@ -40,5 +40,22 @@ public class AttendanceRecord {
 
     private String location;
 
+    private String clockOutLocation;
+
     private String notes;
+
+    private Double clockInLatitude;
+
+    private Double clockInLongitude;
+
+    private Double clockOutLatitude;
+
+    private Double clockOutLongitude;
+
+    private Double distanceFromOfficeMeters;
+
+    private Boolean geofenceVerified;
+
+    private String geofenceStatus;
 }
+

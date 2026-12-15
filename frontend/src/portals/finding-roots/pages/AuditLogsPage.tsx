@@ -3,8 +3,10 @@ import { useQuery } from '@tanstack/react-query';
 import { FileText, Search } from 'lucide-react';
 import { platformApi } from '../../../services/api';
 import { Badge } from '../../../components/common/Badge';
+import { useDateFormat, formatDisplayDateTime } from '../../../utils/dateFormat';
 
 export const AuditLogsPage: React.FC = () => {
+  const dateFmt = useDateFormat();
   const [searchTerm, setSearchTerm] = useState('');
 
   const { data: logsResponse, isLoading } = useQuery({
@@ -67,7 +69,7 @@ export const AuditLogsPage: React.FC = () => {
                 {filteredLogs.map((log) => (
                   <tr key={log.id} className="hover:bg-slate-50/80 transition-colors">
                     <td className="px-5 py-3.5 whitespace-nowrap text-slate-500 font-mono text-[11px]">
-                      {new Date(log.timestamp).toLocaleString()}
+                      {formatDisplayDateTime(log.timestamp, dateFmt)}
                     </td>
                     <td className="px-5 py-3.5">
                       <code className="px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-mono text-[10px] border border-slate-200">

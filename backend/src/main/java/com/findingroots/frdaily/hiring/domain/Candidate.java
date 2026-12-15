@@ -47,3 +47,4 @@ public class Candidate {
 
     private Instant updatedAt;
 }
+

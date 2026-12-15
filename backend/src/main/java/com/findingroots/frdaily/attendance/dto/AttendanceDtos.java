@@ -1,6 +1,5 @@
 package com.findingroots.frdaily.attendance.dto;
 
-import jakarta.validation.constraints.NotBlank;
 import lombok.Builder;
 import lombok.Data;
 
@@ -14,11 +13,16 @@ public class AttendanceDtos {
         private String ipAddress;
         private String location;
         private String notes;
+        private Double latitude;
+        private Double longitude;
     }
 
     @Data
     public static class ClockOutRequest {
+        private String location;
         private String notes;
+        private Double latitude;
+        private Double longitude;
     }
 
     @Data
@@ -33,7 +37,25 @@ public class AttendanceDtos {
         private String status;
         private String ipAddress;
         private String location;
+        private String clockOutLocation;
         private String notes;
+        private Double clockInLatitude;
+        private Double clockInLongitude;
+        private Double clockOutLatitude;
+        private Double clockOutLongitude;
+        private Double distanceFromOfficeMeters;
+        private Boolean geofenceVerified;
+        private String geofenceStatus;
+    }
+
+    @Data
+    @Builder
+    public static class GeofenceConfigDto {
+        private boolean geofenceEnabled;
+        private String officeLocationName;
+        private double officeLatitude;
+        private double officeLongitude;
+        private double geofenceRadiusMeters;
     }
 
     @Data
@@ -46,3 +68,4 @@ public class AttendanceDtos {
         private long totalWorkMinutes;
     }
 }
+

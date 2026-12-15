@@ -68,3 +68,4 @@ public class HiringController {
         return ResponseEntity.ok(ApiResponse.ok("Candidate stage updated successfully", response));
     }
 }
+

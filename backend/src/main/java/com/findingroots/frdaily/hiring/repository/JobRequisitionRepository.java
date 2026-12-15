@@ -13,3 +13,4 @@ public interface JobRequisitionRepository extends MongoRepository<JobRequisition
 
     List<JobRequisition> findAllByOrderByCreatedAtDesc();
 }
+

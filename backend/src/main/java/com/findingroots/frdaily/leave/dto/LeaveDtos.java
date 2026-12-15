@@ -37,11 +37,20 @@ public class LeaveDtos {
     }
 
     @Data
+    public static class AuditRmLeaveRequest {
+        @NotBlank(message = "Action is required (ACKNOWLEDGE, FLAG)")
+        private String action;
+
+        private String notes;
+    }
+
+    @Data
     @Builder
     public static class LeaveResponse {
         private String id;
         private String employeeId;
         private String employeeName;
+        private String applicantRole;
         private String leaveType;
         private LocalDate startDate;
         private LocalDate endDate;
@@ -52,6 +61,11 @@ public class LeaveDtos {
         private Instant reviewedAtRm1;
         private String reviewedByRm2;
         private Instant reviewedAtRm2;
+        private String rmAccountabilityNote;
+        private String rmAccountabilityStatus;
+        private String managerAuditNote;
+        private String managerAuditedBy;
+        private Instant managerAuditedAt;
         private String rejectionReason;
         private Instant createdAt;
     }
@@ -69,3 +83,4 @@ public class LeaveDtos {
         private Double earnedUsed;
     }
 }
+

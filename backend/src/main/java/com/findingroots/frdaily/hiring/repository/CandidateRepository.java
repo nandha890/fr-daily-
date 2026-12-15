@@ -15,3 +15,4 @@ public interface CandidateRepository extends MongoRepository<Candidate, String> 
 
     List<Candidate> findAllByOrderByAppliedDateDesc();
 }
+

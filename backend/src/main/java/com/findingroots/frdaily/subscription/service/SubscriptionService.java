@@ -37,7 +37,14 @@ public class SubscriptionService {
             // Client organization catalog always lives in PLATFORM database
             TenantContext.setTenantId(TenantContext.PLATFORM_TENANT);
             Optional<ClientOrganization> clientOpt = clientOrganizationRepository.findBySlug(tenantId);
+            if (clientOpt.isEmpty() && tenantId != null && tenantId.contains("_")) {
+                clientOpt = clientOrganizationRepository.findBySlug(tenantId.replace('_', '-'));
+            }
+            if (clientOpt.isEmpty() && tenantId != null && tenantId.contains("-")) {
+                clientOpt = clientOrganizationRepository.findBySlug(tenantId.replace('-', '_'));
+            }
             if (clientOpt.isEmpty()) {
+                log.warn("No client organization found for slug [{}]. Denying module access.", tenantId);
                 return Collections.emptySet();
             }
 

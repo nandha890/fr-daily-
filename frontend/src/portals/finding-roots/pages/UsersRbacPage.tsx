@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import {
   Users,
   CheckCircle2,
@@ -14,10 +15,14 @@ import {
   Download,
   Check,
   X,
-  Radio,
-  Sliders
+  Sliders,
+  ArrowUpDown,
+  ArrowUp,
+  ArrowDown
 } from 'lucide-react';
 import { Modal } from '../../../components/common/Modal';
+import { platformApi, UserProfile } from '../../../services/api';
+import { toast } from '../../../components/common/Toast';
 
 interface UserRecord {
   id: string;
@@ -42,168 +47,80 @@ interface UserRecord {
   recentActivity: Array<{ action: string; device: string; time: string }>;
 }
 
-const INITIAL_USERS: UserRecord[] = [
-  {
-    id: 'USR-0912',
-    name: 'Marcus Vance',
-    email: 'm.vance@findingroots.io',
-    avatarText: 'MV',
-    avatarBg: 'bg-emerald-600',
-    userType: 'Platform Admin',
-    roleName: 'Finding Roots Super Admin',
-    companyName: 'System Global',
-    companyId: 'PLATFORM',
-    lastLogin: '2 mins ago',
+const mapUserProfileToRecord = (u: UserProfile): UserRecord => {
+  const roles = u.roles || [];
+  const primaryRole = roles[0] || 'CLIENT_EMPLOYEE';
+  const isPlatform = roles.some((r) => r.startsWith('FR_'));
+  const isTech = roles.some((r) => r.includes('TECH'));
+  const isClientAdmin = roles.some(
+    (r) => r === 'CLIENT_SUPER_ADMIN' || r === 'CLIENT_ADMIN' || r === 'CLIENT_HR'
+  );
+
+  let userType: UserRecord['userType'] = 'Employee';
+  if (isTech) userType = 'Tech User';
+  else if (isPlatform) userType = 'Platform Admin';
+  else if (isClientAdmin) userType = 'Client Admin';
+
+  const roleLabels: Record<string, string> = {
+    FR_SUPER_ADMIN: 'Finding Roots Super Admin',
+    FR_TECH_LOGIN: 'Tech Login',
+    FR_ADMIN: 'Platform Admin',
+    FR_HR: 'Platform HR',
+    CLIENT_SUPER_ADMIN: 'Client Super Admin',
+    CLIENT_TECH_LOGIN: 'Client Tech Login',
+    CLIENT_ADMIN: 'Client Admin',
+    CLIENT_HR: 'Client HR',
+    CLIENT_RM1: 'Reporting Manager 1',
+    CLIENT_RM2: 'Reporting Manager 2',
+    CLIENT_EMPLOYEE: 'Employee',
+  };
+
+  const name = u.fullName || u.email.split('@')[0];
+  const parts = name.trim().split(' ');
+  const initials =
+    parts.length > 1
+      ? (parts[0][0] + parts[1][0]).toUpperCase()
+      : name.substring(0, 2).toUpperCase();
+
+  const companyDisplay =
+    u.tenantId === 'PLATFORM'
+      ? 'Finding Roots Global'
+      : (u.tenantId || 'Company').toUpperCase();
+
+  return {
+    id: `USR-${u.id ? u.id.substring(0, 6).toUpperCase() : Math.floor(1000 + Math.random() * 9000)}`,
+    name,
+    email: u.email,
+    avatarText: initials || 'US',
+    avatarBg: isPlatform ? 'bg-emerald-600' : isTech ? 'bg-purple-600' : 'bg-blue-600',
+    userType,
+    roleName: roleLabels[primaryRole] || primaryRole,
+    companyName: companyDisplay,
+    companyId: u.tenantId,
+    lastLogin: 'Active recently',
     status: 'Active',
-    employeeId: 'FR-001',
+    employeeId: u.employeeId || `EMP-${u.id ? u.id.substring(0, 4).toUpperCase() : '001'}`,
     timezone: 'UTC+5:30 (IST)',
     authMethod: 'Email + Password',
-    mfaMethod: 'Authenticator App',
-    accessScope: 'Platform-Wide Full Control',
-    database: 'fr_platform (Master)',
-    reportsCount: 18,
-    permissions: {
-      'Welcome & Announcements': 'Full Access',
-      'Hire & Sourcing': 'Full Access',
-      'Onboard & Welcome Kit': 'Full Access',
-      'People Management': 'Full Access',
-      'Attendance & Leaves': 'Full Access',
-      'Performance & OKRs': 'Full Access',
-    },
-    recentActivity: [
-      { action: 'Role updated for Dr. Evelyn Chen', device: 'Chrome on Windows 11 (HQ IP)', time: '14 mins ago' },
-      { action: 'Database backup triggered', device: 'Chrome on Windows 11', time: '1 hour ago' },
-    ],
-  },
-  {
-    id: 'USR-0841',
-    name: 'Dr. Evelyn Chen',
-    email: 'e.chen@nexusomni.com',
-    avatarText: 'EC',
-    avatarBg: 'bg-blue-600',
-    userType: 'Client Admin',
-    roleName: 'Client Super Admin',
-    companyName: 'Nexus Omni Logistics',
-    companyId: 'CL-084',
-    lastLogin: '14 mins ago',
-    status: 'Active',
-    employeeId: 'EMP-10492',
-    timezone: 'UTC-5 (EST)',
-    authMethod: 'Google SSO / SAML',
-    mfaMethod: 'Hardware Security Key',
-    accessScope: 'Single-Company Full Admin',
-    database: 'Dedicated Mongo-01',
-    reportsCount: 42,
-    permissions: {
-      'Welcome & Announcements': 'Full Access',
-      'Hire & Sourcing': 'View, Edit, Approve',
-      'Onboard & Welcome Kit': 'Full Access',
-      'People Management': 'Full Access',
-      'Attendance & Leaves': 'Full Access',
-      'Performance & OKRs': 'View, Edit, Approve',
-    },
-    recentActivity: [
-      { action: 'Signed into Client Workspace', device: 'Chrome on macOS (Frankfurt Server)', time: '2 mins ago' },
-      { action: 'Approved 3 Staff Documents', device: 'FR Mobile App iOS', time: 'Yesterday 21:40' },
-      { action: 'Role permissions refreshed', device: 'Platform Auto-Sync', time: 'Oct 14, 2026' },
-    ],
-  },
-  {
-    id: 'USR-0520',
-    name: 'Alistair Wright',
-    email: 'a.wright@findingroots.io',
-    avatarText: 'AW',
-    avatarBg: 'bg-indigo-600',
-    userType: 'Tech User',
-    roleName: 'SRE Technical Lead',
-    companyName: 'Biologix Therapeutics',
-    companyId: 'CL-083',
-    lastLogin: 'Yesterday 18:22',
-    status: 'Active',
-    employeeId: 'FR-048',
-    timezone: 'UTC+1 (BST)',
-    authMethod: 'Password + SSH Cert',
-    mfaMethod: 'Hardware Token',
-    accessScope: 'Technical Support Only',
-    database: 'Dedicated Mongo-04',
-    reportsCount: 12,
-    permissions: {
-      'Welcome & Announcements': 'View Only',
-      'Hire & Sourcing': 'Locked',
-      'Onboard & Welcome Kit': 'View Only',
-      'People Management': 'View Only',
-      'Attendance & Leaves': 'View Only',
-      'Performance & OKRs': 'Locked',
-    },
-    recentActivity: [
-      { action: 'Storage Health Diagnostic run', device: 'Terminal on Linux', time: 'Yesterday 18:22' },
-      { action: 'System telemetry check', device: 'Chrome on Windows', time: '2 days ago' },
-    ],
-  },
-  {
-    id: 'USR-0318',
-    name: 'S. Jenkins',
-    email: 's.jenkins@heliosfin.com',
-    avatarText: 'SJ',
-    avatarBg: 'bg-amber-600',
-    userType: 'Client Admin',
-    roleName: 'Client Admin / HR',
-    companyName: 'Helios FinTech Corp',
-    companyId: 'CL-074',
-    lastLogin: 'Oct 19, 2026',
-    status: 'Pending',
-    employeeId: 'EMP-0210',
-    timezone: 'UTC-8 (PST)',
-    authMethod: 'Email Invitation Link',
-    mfaMethod: 'SMS Phone OTP',
-    accessScope: 'HR & People Operations',
-    database: 'Shared Client-B (Muted)',
-    reportsCount: 8,
-    permissions: {
-      'Welcome & Announcements': 'Full Access',
-      'Hire & Sourcing': 'View, Edit, Approve',
-      'Onboard & Welcome Kit': 'Full Access',
-      'People Management': 'Full Access',
-      'Attendance & Leaves': 'Full Access',
-      'Performance & OKRs': 'View Only',
-    },
-    recentActivity: [
-      { action: 'Account created by Super Admin', device: 'Platform Dashboard', time: 'Oct 19, 2026' },
-      { action: 'Invitation email dispatched', device: 'System Mailer', time: 'Oct 19, 2026' },
-    ],
-  },
-  {
-    id: 'USR-0104',
-    name: 'Elena Rostova',
-    email: 'e.rostova@quantumretail.com',
-    avatarText: 'ER',
-    avatarBg: 'bg-rose-600',
-    userType: 'Employee',
-    roleName: 'Tech Support Staff',
-    companyName: 'Quantum Retail Ltd',
-    companyId: 'CL-079',
-    lastLogin: 'Suspended',
-    status: 'Suspended',
-    employeeId: 'EMP-8940',
-    timezone: 'UTC+3 (MSK)',
-    authMethod: 'Password',
-    mfaMethod: 'None (Locked)',
-    accessScope: 'Self-Data Only',
-    database: 'Provisioning Farm-B',
+    mfaMethod: 'Standard Auth',
+    accessScope: isPlatform ? 'Global Platform Full' : `${companyDisplay} Scope`,
+    database: u.tenantId === 'PLATFORM' ? 'fr_platform (Master)' : `fr_tenant_${u.tenantId}`,
     reportsCount: 0,
     permissions: {
-      'Welcome & Announcements': 'View Only',
-      'Hire & Sourcing': 'Locked',
-      'Onboard & Welcome Kit': 'Locked',
-      'People Management': 'View Only',
-      'Attendance & Leaves': 'View Only',
-      'Performance & OKRs': 'View Only',
+      'Welcome & Announcements': 'Full Access',
+      'Hire & Sourcing': isPlatform || isClientAdmin ? 'Full Access' : 'View Only',
+      'Onboard & Welcome Kit': isPlatform || isClientAdmin ? 'Full Access' : 'View Only',
+      'People Management': isPlatform || isClientAdmin ? 'Full Access' : 'View Only',
+      'Attendance & Leaves': 'Full Access',
+      'Performance & OKRs': isPlatform || isClientAdmin ? 'Full Access' : 'View Only',
     },
     recentActivity: [
-      { action: 'Account locked after 5 failed tries', device: 'Web Login from IP 192.168.4.12', time: '3 hours ago' },
+      { action: 'Session authenticated via token', device: 'Web Portal', time: 'Just now' },
     ],
-  },
-];
+  };
+};
+
+
 
 interface RoleMatrixRow {
   code: string;
@@ -230,51 +147,142 @@ const INITIAL_ROLE_MATRIX: RoleMatrixRow[] = [
 ];
 
 export const UsersRbacPage: React.FC = () => {
-  const [users, setUsers] = useState<UserRecord[]>(INITIAL_USERS);
-  const [selectedUser, setSelectedUser] = useState<UserRecord>(INITIAL_USERS[1]); // Dr. Evelyn Chen by default
+  const { data: usersResponse, isLoading } = useQuery({
+    queryKey: ['platform-users'],
+    queryFn: () => platformApi.getPlatformUsers(),
+  });
+
+  const [users, setUsers] = useState<UserRecord[]>([]);
+  const [selectedUser, setSelectedUser] = useState<UserRecord | null>(null);
   const [rolesMatrix, setRolesMatrix] = useState<RoleMatrixRow[]>(INITIAL_ROLE_MATRIX);
 
-  // Filters
+  useEffect(() => {
+    if (usersResponse?.data?.data) {
+      const mapped = usersResponse.data.data.map(mapUserProfileToRecord);
+      setUsers(mapped);
+      if (mapped.length > 0 && !selectedUser) {
+        setSelectedUser(mapped[0]);
+      }
+
+      setRolesMatrix((prev) =>
+        prev.map((row) => {
+          let count = 0;
+          if (row.code === 'ROOT-01') {
+            count = mapped.filter((u) => u.roleName.includes('Super Admin') && u.userType === 'Platform Admin').length;
+          } else if (row.code === 'PLT-02') {
+            count = mapped.filter((u) => u.userType === 'Platform Admin' && !u.roleName.includes('Super Admin')).length;
+          } else if (row.code === 'TECH-03') {
+            count = mapped.filter((u) => u.userType === 'Tech User').length;
+          } else if (row.code === 'CLI-01') {
+            count = mapped.filter((u) => u.roleName === 'Client Super Admin').length;
+          } else if (row.code === 'CLI-02') {
+            count = mapped.filter((u) => u.roleName.includes('HR') || u.roleName === 'Client Admin').length;
+          } else if (row.code === 'MGR-01') {
+            count = mapped.filter((u) => u.roleName.includes('Reporting Manager 1')).length;
+          } else if (row.code === 'MGR-02') {
+            count = mapped.filter((u) => u.roleName.includes('Reporting Manager 2')).length;
+          } else if (row.code === 'EMP-01') {
+            count = mapped.filter((u) => u.roleName === 'Employee').length;
+          }
+          return { ...row, userCount: count };
+        })
+      );
+    }
+  }, [usersResponse]);
+
+  // Filters & Sorting State
   const [activeTab, setActiveTab] = useState<'all' | 'platform' | 'tech' | 'clients' | 'matrix'>('all');
-  const [typeFilter, setTypeFilter] = useState('ALL');
   const [roleFilter, setRoleFilter] = useState('ALL');
   const [clientFilter, setClientFilter] = useState('ALL');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [searchTerm, setSearchTerm] = useState('');
+  const [sortField, setSortField] = useState<'name' | 'id' | 'role' | 'company' | 'status'>('name');
+  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
+
+  const handleSort = (field: 'name' | 'id' | 'role' | 'company' | 'status') => {
+    if (sortField === field) {
+      setSortDirection(sortDirection === 'asc' ? 'desc' : 'asc');
+    } else {
+      setSortField(field);
+      setSortDirection('asc');
+    }
+  };
 
   // Modals state
   const [isCreateUserModalOpen, setIsCreateUserModalOpen] = useState(false);
   const [isCreateRoleModalOpen, setIsCreateRoleModalOpen] = useState(false);
   const [isAssignModalOpen, setIsAssignModalOpen] = useState(false);
+  const [isInspectorModalOpen, setIsInspectorModalOpen] = useState(false);
 
   // New User Form State
   const [newUserName, setNewUserName] = useState('');
   const [newUserEmail, setNewUserEmail] = useState('');
   const [newUserType, setNewUserType] = useState<'Platform Admin' | 'Tech User' | 'Client Admin' | 'Employee'>('Client Admin');
   const [newUserRole, setNewUserRole] = useState('Client Super Admin');
-  const [newUserCompany, setNewUserCompany] = useState('Nexus Omni Logistics');
+  const [newUserCompany, setNewUserCompany] = useState('');
 
-  const filteredUsers = users.filter((u) => {
-    // Tab filter
-    if (activeTab === 'platform' && u.userType !== 'Platform Admin') return false;
-    if (activeTab === 'tech' && u.userType !== 'Tech User') return false;
-    if (activeTab === 'clients' && u.userType !== 'Client Admin') return false;
+  const filteredUsers = users
+    .filter((u) => {
+      // Tab filter
+      if (activeTab === 'platform' && u.userType !== 'Platform Admin') return false;
+      if (activeTab === 'tech' && u.userType !== 'Tech User' && !u.roleName.toLowerCase().includes('tech')) return false;
+      if (activeTab === 'clients' && u.userType !== 'Client Admin' && !u.roleName.toLowerCase().includes('client')) return false;
 
-    // Dropdown filters
-    const matchType = typeFilter === 'ALL' || u.userType === typeFilter;
-    const matchRole = roleFilter === 'ALL' || u.roleName.toLowerCase().includes(roleFilter.toLowerCase());
-    const matchClient = clientFilter === 'ALL' || u.companyName.toLowerCase().includes(clientFilter.toLowerCase());
-    const matchStatus = statusFilter === 'ALL' || u.status === statusFilter;
+      // Role / User Type filter
+      if (roleFilter !== 'ALL') {
+        const rf = roleFilter.toLowerCase();
+        if (rf === 'platform admin') {
+          if (u.userType !== 'Platform Admin') return false;
+        } else if (rf === 'tech' || rf === 'tech user' || rf === 'tech login') {
+          if (u.userType !== 'Tech User' && !u.roleName.toLowerCase().includes('tech')) return false;
+        } else if (rf === 'super admin') {
+          if (!u.roleName.toLowerCase().includes('super admin')) return false;
+        } else if (rf === 'hr') {
+          if (!u.roleName.toLowerCase().includes('hr')) return false;
+        } else if (rf === 'client admin') {
+          if (u.userType !== 'Client Admin' && !u.roleName.toLowerCase().includes('client admin')) return false;
+        } else if (rf === 'employee') {
+          if (u.userType !== 'Employee' && u.roleName.toLowerCase() !== 'employee') return false;
+        } else {
+          if (!u.roleName.toLowerCase().includes(rf) && !u.userType.toLowerCase().includes(rf)) return false;
+        }
+      }
 
-    // Search
-    const matchSearch =
-      u.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      u.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      u.id.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      u.companyName.toLowerCase().includes(searchTerm.toLowerCase());
+      // Company filter
+      if (clientFilter !== 'ALL' && u.companyName !== clientFilter) return false;
 
-    return matchType && matchRole && matchClient && matchStatus && matchSearch;
-  });
+      // Status filter
+      if (statusFilter !== 'ALL' && u.status !== statusFilter) return false;
+
+      // Search
+      if (searchTerm.trim()) {
+        const q = searchTerm.toLowerCase();
+        const match =
+          u.name.toLowerCase().includes(q) ||
+          u.email.toLowerCase().includes(q) ||
+          u.id.toLowerCase().includes(q) ||
+          u.companyName.toLowerCase().includes(q) ||
+          u.roleName.toLowerCase().includes(q);
+        if (!match) return false;
+      }
+
+      return true;
+    })
+    .sort((a, b) => {
+      let cmp = 0;
+      if (sortField === 'name') {
+        cmp = a.name.localeCompare(b.name);
+      } else if (sortField === 'id') {
+        cmp = a.id.localeCompare(b.id);
+      } else if (sortField === 'role') {
+        cmp = a.roleName.localeCompare(b.roleName);
+      } else if (sortField === 'company') {
+        cmp = a.companyName.localeCompare(b.companyName);
+      } else if (sortField === 'status') {
+        cmp = a.status.localeCompare(b.status);
+      }
+      return sortDirection === 'asc' ? cmp : -cmp;
+    });
 
   const handleToggleUserStatus = (userId: string) => {
     setUsers((prev) =>
@@ -282,7 +290,7 @@ export const UsersRbacPage: React.FC = () => {
         if (u.id === userId) {
           const next = u.status === 'Active' ? 'Suspended' : 'Active';
           const updated = { ...u, status: next as any };
-          if (selectedUser.id === userId) {
+          if (selectedUser?.id === userId) {
             setSelectedUser(updated);
           }
           return updated;
@@ -316,7 +324,7 @@ export const UsersRbacPage: React.FC = () => {
       authMethod: 'Email + Password',
       mfaMethod: 'SMS Phone OTP',
       accessScope: 'Assigned Role Scope',
-      database: 'fr_tenant_acme',
+      database: newUserCompany ? `fr_tenant_${newUserCompany.toLowerCase().replace(/\s+/g, '')}` : 'fr_platform',
       reportsCount: 5,
       permissions: {
         'Welcome & Announcements': 'Full Access',
@@ -336,7 +344,7 @@ export const UsersRbacPage: React.FC = () => {
     setIsCreateUserModalOpen(false);
     setNewUserName('');
     setNewUserEmail('');
-    alert(`User "${newUserName}" created successfully with role "${newUserRole}"!`);
+    toast.success(`User "${newUserName}" created successfully with role "${newUserRole}"!`);
   };
 
   const handleExportUsers = () => {
@@ -369,7 +377,7 @@ export const UsersRbacPage: React.FC = () => {
 
   const handleResetRolesMatrix = () => {
     setRolesMatrix(INITIAL_ROLE_MATRIX);
-    alert('Role permissions reset to system default!');
+    toast.success('Role permissions reset to system default!');
   };
 
   return (
@@ -412,8 +420,8 @@ export const UsersRbacPage: React.FC = () => {
             <Users className="w-3.5 h-3.5" />
           </div>
           <div className="mt-1">
-            <span className="text-xl font-extrabold text-slate-900">4,210</span>
-            <span className="text-[10px] text-emerald-600 font-bold ml-1">+142</span>
+            <span className="text-xl font-extrabold text-slate-900">{users.length}</span>
+            <span className="text-[10px] text-emerald-600 font-bold ml-1">Live</span>
           </div>
         </div>
 
@@ -424,8 +432,12 @@ export const UsersRbacPage: React.FC = () => {
             <CheckCircle2 className="w-3.5 h-3.5" />
           </div>
           <div className="mt-1">
-            <span className="text-xl font-extrabold text-slate-900">3,980</span>
-            <span className="text-[10px] text-emerald-600 font-bold ml-1">94.5%</span>
+            <span className="text-xl font-extrabold text-slate-900">
+              {users.filter(u => u.status === 'Active').length}
+            </span>
+            <span className="text-[10px] text-emerald-600 font-bold ml-1">
+              {users.length > 0 ? `${Math.round((users.filter(u => u.status === 'Active').length / users.length) * 100)}%` : '0%'}
+            </span>
           </div>
         </div>
 
@@ -436,7 +448,9 @@ export const UsersRbacPage: React.FC = () => {
             <Clock className="w-3.5 h-3.5" />
           </div>
           <div className="mt-1">
-            <span className="text-xl font-extrabold text-slate-900">48</span>
+            <span className="text-xl font-extrabold text-slate-900">
+              {users.filter(u => u.status === 'Pending').length}
+            </span>
             <span className="text-[10px] text-amber-600 font-bold ml-1">Waiting</span>
           </div>
         </div>
@@ -448,7 +462,9 @@ export const UsersRbacPage: React.FC = () => {
             <Shield className="w-3.5 h-3.5" />
           </div>
           <div className="mt-1">
-            <span className="text-xl font-extrabold text-slate-900">12</span>
+            <span className="text-xl font-extrabold text-slate-900">
+              {users.filter(u => u.userType === 'Platform Admin').length}
+            </span>
             <span className="text-[10px] text-slate-400 font-bold ml-1">Admin</span>
           </div>
         </div>
@@ -460,7 +476,9 @@ export const UsersRbacPage: React.FC = () => {
             <Laptop className="w-3.5 h-3.5" />
           </div>
           <div className="mt-1">
-            <span className="text-xl font-extrabold text-slate-900">24</span>
+            <span className="text-xl font-extrabold text-slate-900">
+              {users.filter(u => u.userType === 'Tech User').length}
+            </span>
             <span className="text-[10px] text-slate-400 font-bold ml-1">Tech</span>
           </div>
         </div>
@@ -472,7 +490,9 @@ export const UsersRbacPage: React.FC = () => {
             <Building2 className="w-3.5 h-3.5" />
           </div>
           <div className="mt-1">
-            <span className="text-xl font-extrabold text-slate-900">168</span>
+            <span className="text-xl font-extrabold text-slate-900">
+              {users.filter(u => u.userType === 'Client Admin').length}
+            </span>
             <span className="text-[10px] text-slate-400 font-bold ml-1">Orgs</span>
           </div>
         </div>
@@ -484,7 +504,9 @@ export const UsersRbacPage: React.FC = () => {
             <Lock className="w-3.5 h-3.5" />
           </div>
           <div className="mt-1">
-            <span className="text-xl font-extrabold text-rose-700">8</span>
+            <span className="text-xl font-extrabold text-rose-700">
+              {users.filter(u => u.status === 'Suspended').length}
+            </span>
             <span className="text-[10px] text-rose-600 font-bold ml-1">Locked</span>
           </div>
         </div>
@@ -529,10 +551,7 @@ export const UsersRbacPage: React.FC = () => {
           </button>
 
           <button
-            onClick={() => {
-              const email = prompt('Enter email address to send invitation link:');
-              if (email) alert(`Invitation link dispatched to ${email}!`);
-            }}
+            onClick={() => setIsCreateUserModalOpen(true)}
             className="inline-flex items-center space-x-1.5 px-3 py-1.5 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-lg shadow-xs"
           >
             <Mail className="w-3.5 h-3.5 text-slate-500" />
@@ -570,7 +589,7 @@ export const UsersRbacPage: React.FC = () => {
               : 'text-slate-600 hover:bg-slate-100'
           }`}
         >
-          Platform Admins (12)
+          Platform Admins ({users.filter((u) => u.userType === 'Platform Admin').length})
         </button>
 
         <button
@@ -581,7 +600,7 @@ export const UsersRbacPage: React.FC = () => {
               : 'text-slate-600 hover:bg-slate-100'
           }`}
         >
-          Tech Users (24)
+          Tech Users ({users.filter((u) => u.userType === 'Tech User').length})
         </button>
 
         <button
@@ -592,61 +611,66 @@ export const UsersRbacPage: React.FC = () => {
               : 'text-slate-600 hover:bg-slate-100'
           }`}
         >
-          Client Administrators (168)
+          Client Administrators ({users.filter((u) => u.userType === 'Client Admin').length})
         </button>
       </div>
 
-      {/* 5. FILTER CONTROLS BAR */}
+      {/* 5. FILTER & SORT CONTROLS BAR */}
       <div className="bg-white p-3 rounded-xl border border-slate-200 flex flex-wrap items-center justify-between gap-2.5 text-xs">
         <div className="flex flex-wrap items-center gap-2">
-          {/* Type Filter */}
+          {/* Role & Category Filter */}
           <select
-            value={typeFilter}
-            onChange={(e) => setTypeFilter(e.target.value)}
-            className="px-2.5 py-1.5 border border-slate-200 rounded-lg bg-white text-slate-700"
+            value={roleFilter}
+            onChange={(e) => setRoleFilter(e.target.value)}
+            className="px-3 py-1.5 border border-slate-200 rounded-lg bg-white text-slate-700 font-medium focus:outline-none focus:ring-1 focus:ring-blue-500"
           >
-            <option value="ALL">TYPE: All Types</option>
+            <option value="ALL">All Roles &amp; Types</option>
+            <option value="Super Admin">Super Admin</option>
             <option value="Platform Admin">Platform Admin</option>
             <option value="Tech User">Tech User</option>
+            <option value="HR">Platform HR</option>
             <option value="Client Admin">Client Admin</option>
             <option value="Employee">Employee</option>
           </select>
 
-          {/* Role Filter */}
+          {/* Sort By Dropdown */}
           <select
-            value={roleFilter}
-            onChange={(e) => setRoleFilter(e.target.value)}
-            className="px-2.5 py-1.5 border border-slate-200 rounded-lg bg-white text-slate-700"
+            value={`${sortField}-${sortDirection}`}
+            onChange={(e) => {
+              const [field, dir] = e.target.value.split('-') as ['name' | 'id' | 'role' | 'company' | 'status', 'asc' | 'desc'];
+              setSortField(field);
+              setSortDirection(dir);
+            }}
+            className="px-3 py-1.5 border border-slate-200 rounded-lg bg-white text-slate-700 font-medium focus:outline-none focus:ring-1 focus:ring-blue-500"
           >
-            <option value="ALL">ROLE: All Roles (8)</option>
-            <option value="Super Admin">Super Admin</option>
-            <option value="Technical">Tech User</option>
-            <option value="Admin">Admin</option>
-            <option value="HR">HR</option>
-            <option value="Staff">Employee</option>
+            <option value="name-asc">Sort: Name (A to Z)</option>
+            <option value="name-desc">Sort: Name (Z to A)</option>
+            <option value="id-asc">Sort: User ID (Ascending)</option>
+            <option value="id-desc">Sort: User ID (Descending)</option>
+            <option value="role-asc">Sort: Role (A to Z)</option>
+            <option value="company-asc">Sort: Company (A to Z)</option>
+            <option value="status-asc">Sort: Status (Active First)</option>
           </select>
 
-          {/* Client Filter */}
+          {/* Company Filter */}
           <select
             value={clientFilter}
             onChange={(e) => setClientFilter(e.target.value)}
-            className="px-2.5 py-1.5 border border-slate-200 rounded-lg bg-white text-slate-700"
+            className="px-3 py-1.5 border border-slate-200 rounded-lg bg-white text-slate-700 font-medium focus:outline-none focus:ring-1 focus:ring-blue-500"
           >
-            <option value="ALL">COMPANY: All Companies</option>
-            <option value="Global">Finding Roots Global</option>
-            <option value="Nexus">Nexus Omni Logistics</option>
-            <option value="Biologix">Biologix Therapeutics</option>
-            <option value="Quantum">Quantum Retail Ltd</option>
-            <option value="Helios">Helios FinTech</option>
+            <option value="ALL">All Companies</option>
+            {Array.from(new Set(users.map((u) => u.companyName))).filter(Boolean).map((cName) => (
+              <option key={cName} value={cName}>{cName}</option>
+            ))}
           </select>
 
           {/* Status Filter */}
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="px-2.5 py-1.5 border border-slate-200 rounded-lg bg-white text-slate-700"
+            className="px-3 py-1.5 border border-slate-200 rounded-lg bg-white text-slate-700 font-medium focus:outline-none focus:ring-1 focus:ring-blue-500"
           >
-            <option value="ALL">STATUS: All Statuses</option>
+            <option value="ALL">All Statuses</option>
             <option value="Active">Active</option>
             <option value="Pending">Pending</option>
             <option value="Suspended">Suspended</option>
@@ -656,57 +680,135 @@ export const UsersRbacPage: React.FC = () => {
         <div className="flex items-center space-x-2 text-slate-400 text-[11px]">
           <button
             onClick={() => {
-              setTypeFilter('ALL');
               setRoleFilter('ALL');
               setClientFilter('ALL');
               setStatusFilter('ALL');
               setSearchTerm('');
+              setSortField('name');
+              setSortDirection('asc');
             }}
-            className="text-blue-600 font-semibold hover:underline"
+            className="text-blue-600 font-semibold hover:underline cursor-pointer"
           >
             Reset Filters
           </button>
           <span>&bull;</span>
-          <span>Showing {filteredUsers.length} of 4,210 users</span>
+          <span>Showing {filteredUsers.length} of {users.length} users</span>
         </div>
       </div>
 
-      {/* 6. TWO-COLUMN VIEW: LEFT TABLE & RIGHT USER INSPECTOR */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* LEFT COLUMN: TABLE */}
-        <div className="lg:col-span-8 bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-xs">
-              <thead>
-                <tr className="bg-slate-50/90 border-b border-slate-200 text-[10px] font-bold text-slate-500 uppercase tracking-wider">
-                  <th className="px-3 py-3">User ID</th>
-                  <th className="px-3 py-3">User &amp; Profile</th>
-                  <th className="px-3 py-3">User Type</th>
-                  <th className="px-3 py-3">Assigned Role</th>
-                  <th className="px-3 py-3">Company</th>
-                  <th className="px-3 py-3">Last Login</th>
-                  <th className="px-3 py-3">Status</th>
+      {/* 6. FULL-WIDTH USERS & CLIENTS TABLE */}
+      <div className="w-full bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr className="bg-slate-50/90 border-b border-slate-200 text-[10px] font-bold text-slate-500 uppercase tracking-wider select-none">
+                <th
+                  onClick={() => handleSort('id')}
+                  className="px-4 py-3 cursor-pointer hover:bg-slate-100 transition-colors"
+                >
+                  <div className="flex items-center space-x-1">
+                    <span>User ID</span>
+                    {sortField === 'id' ? (
+                      sortDirection === 'asc' ? <ArrowUp className="w-3 h-3 text-blue-600" /> : <ArrowDown className="w-3 h-3 text-blue-600" />
+                    ) : (
+                      <ArrowUpDown className="w-3 h-3 text-slate-300" />
+                    )}
+                  </div>
+                </th>
+                <th
+                  onClick={() => handleSort('name')}
+                  className="px-4 py-3 cursor-pointer hover:bg-slate-100 transition-colors"
+                >
+                  <div className="flex items-center space-x-1">
+                    <span>User &amp; Profile</span>
+                    {sortField === 'name' ? (
+                      sortDirection === 'asc' ? <ArrowUp className="w-3 h-3 text-blue-600" /> : <ArrowDown className="w-3 h-3 text-blue-600" />
+                    ) : (
+                      <ArrowUpDown className="w-3 h-3 text-slate-300" />
+                    )}
+                  </div>
+                </th>
+                <th className="px-4 py-3">User Type</th>
+                <th
+                  onClick={() => handleSort('role')}
+                  className="px-4 py-3 cursor-pointer hover:bg-slate-100 transition-colors"
+                >
+                  <div className="flex items-center space-x-1">
+                    <span>Assigned Role</span>
+                    {sortField === 'role' ? (
+                      sortDirection === 'asc' ? <ArrowUp className="w-3 h-3 text-blue-600" /> : <ArrowDown className="w-3 h-3 text-blue-600" />
+                    ) : (
+                      <ArrowUpDown className="w-3 h-3 text-slate-300" />
+                    )}
+                  </div>
+                </th>
+                <th
+                  onClick={() => handleSort('company')}
+                  className="px-4 py-3 cursor-pointer hover:bg-slate-100 transition-colors"
+                >
+                  <div className="flex items-center space-x-1">
+                    <span>Company</span>
+                    {sortField === 'company' ? (
+                      sortDirection === 'asc' ? <ArrowUp className="w-3 h-3 text-blue-600" /> : <ArrowDown className="w-3 h-3 text-blue-600" />
+                    ) : (
+                      <ArrowUpDown className="w-3 h-3 text-slate-300" />
+                    )}
+                  </div>
+                </th>
+                <th className="px-4 py-3">Last Login</th>
+                <th
+                  onClick={() => handleSort('status')}
+                  className="px-4 py-3 cursor-pointer hover:bg-slate-100 transition-colors"
+                >
+                  <div className="flex items-center space-x-1">
+                    <span>Status</span>
+                    {sortField === 'status' ? (
+                      sortDirection === 'asc' ? <ArrowUp className="w-3 h-3 text-blue-600" /> : <ArrowDown className="w-3 h-3 text-blue-600" />
+                    ) : (
+                      <ArrowUpDown className="w-3 h-3 text-slate-300" />
+                    )}
+                  </div>
+                </th>
+                <th className="px-4 py-3 text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {isLoading ? (
+                <tr>
+                  <td colSpan={8} className="text-center py-8 text-slate-400 text-xs">
+                    Loading users from database...
+                  </td>
                 </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {filteredUsers.map((user) => {
-                  const isSelected = selectedUser.id === user.id;
+              ) : filteredUsers.length === 0 ? (
+                <tr>
+                  <td colSpan={8} className="text-center py-8 text-slate-400">
+                    <Users className="w-8 h-8 mx-auto mb-2 text-slate-300" />
+                    <p className="font-semibold text-slate-600">No users found</p>
+                    <p className="text-[11px] text-slate-400 mt-0.5">Try adjusting your filters or search term</p>
+                  </td>
+                </tr>
+              ) : (
+                filteredUsers.map((user) => {
+                  const isSelected = selectedUser?.id === user.id;
 
                   return (
                     <tr
                       key={user.id}
-                      onClick={() => setSelectedUser(user)}
+                      onClick={() => {
+                        setSelectedUser(user);
+                        setIsInspectorModalOpen(true);
+                      }}
                       className={`cursor-pointer transition-colors ${
                         isSelected
-                          ? 'bg-blue-50/70 font-medium'
-                          : 'hover:bg-slate-50/70'
+                          ? 'bg-blue-50/50'
+                          : 'hover:bg-slate-50/80'
                       }`}
                     >
-                      <td className="px-3 py-3 font-mono font-bold text-slate-700">
+                      <td className="px-4 py-3 font-mono font-bold text-slate-700">
                         {user.id}
                       </td>
 
-                      <td className="px-3 py-3">
+                      <td className="px-4 py-3">
                         <div className="flex items-center space-x-2.5">
                           <div
                             className={`w-7 h-7 rounded-full ${user.avatarBg} text-white font-bold flex items-center justify-center text-xs shrink-0 shadow-xs`}
@@ -720,7 +822,7 @@ export const UsersRbacPage: React.FC = () => {
                         </div>
                       </td>
 
-                      <td className="px-3 py-3">
+                      <td className="px-4 py-3">
                         <span
                           className={`inline-flex px-2 py-0.5 rounded text-[10px] font-bold ${
                             user.userType === 'Platform Admin'
@@ -736,19 +838,19 @@ export const UsersRbacPage: React.FC = () => {
                         </span>
                       </td>
 
-                      <td className="px-3 py-3 font-semibold text-slate-800">
+                      <td className="px-4 py-3 font-semibold text-slate-800">
                         {user.roleName}
                       </td>
 
-                      <td className="px-3 py-3 text-slate-700">
+                      <td className="px-4 py-3 text-slate-700 font-medium">
                         {user.companyName}
                       </td>
 
-                      <td className="px-3 py-3 text-slate-500 font-medium text-[11px]">
+                      <td className="px-4 py-3 text-slate-500 font-medium text-[11px]">
                         {user.lastLogin}
                       </td>
 
-                      <td className="px-3 py-3">
+                      <td className="px-4 py-3">
                         {user.status === 'Active' && (
                           <span className="inline-flex items-center space-x-1 text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200 text-[10px] font-bold">
                             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
@@ -768,197 +870,53 @@ export const UsersRbacPage: React.FC = () => {
                           </span>
                         )}
                       </td>
+
+                      <td className="px-4 py-3 text-right">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setSelectedUser(user);
+                            setIsInspectorModalOpen(true);
+                          }}
+                          className="inline-flex items-center px-3 py-1.5 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 font-bold text-xs border border-blue-200 transition-colors shadow-2xs"
+                        >
+                          View Card
+                        </button>
+                      </td>
                     </tr>
                   );
-                })}
-              </tbody>
-            </table>
-          </div>
-
-          {/* Pagination */}
-          <div className="p-3 bg-slate-50/80 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
-            <span>Showing 1-5 of 4,210 Users | Rows per page: 10</span>
-            <div className="flex items-center space-x-1">
-              <button className="px-2 py-0.5 rounded border border-slate-200 bg-white text-slate-600 hover:bg-slate-50">
-                &lt;
-              </button>
-              <button className="px-2 py-0.5 rounded border border-blue-500 bg-blue-50 text-blue-700 font-bold">
-                1
-              </button>
-              <button className="px-2 py-0.5 rounded border border-slate-200 bg-white text-slate-600 hover:bg-slate-50">
-                2
-              </button>
-              <button className="px-2 py-0.5 rounded border border-slate-200 bg-white text-slate-600 hover:bg-slate-50">
-                3
-              </button>
-              <span className="px-1 text-slate-400">&hellip;</span>
-              <button className="px-2 py-0.5 rounded border border-slate-200 bg-white text-slate-600 hover:bg-slate-50">
-                84
-              </button>
-              <button className="px-2 py-0.5 rounded border border-slate-200 bg-white text-slate-600 hover:bg-slate-50">
-                &gt;
-              </button>
-            </div>
-          </div>
+                })
+              )}
+            </tbody>
+          </table>
         </div>
 
-        {/* RIGHT COLUMN: USER INSPECTOR CARD */}
-        {selectedUser && (
-          <div className="lg:col-span-4 bg-white rounded-xl border border-slate-200 shadow-sm p-4 space-y-4">
-            {/* Inspector Header */}
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <div>
-                <div className="flex items-center space-x-2">
-                  <h3 className="text-xs font-extrabold text-slate-900 font-mono tracking-tight">
-                    {selectedUser.id} Inspector
-                  </h3>
-                  <span
-                    className={`text-[9px] font-bold px-1.5 py-0.2 rounded-full ${
-                      selectedUser.status === 'Active'
-                        ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                        : selectedUser.status === 'Pending'
-                        ? 'bg-amber-50 text-amber-700 border border-amber-200'
-                        : 'bg-rose-50 text-rose-700 border border-rose-200'
-                    }`}
-                  >
-                    {selectedUser.status}
-                  </span>
-                </div>
-                <p className="text-[10px] text-slate-400 mt-0.5">{selectedUser.companyName}</p>
-              </div>
-            </div>
-
-            {/* User Profile Info Card */}
-            <div className="bg-slate-50/80 p-3 rounded-xl border border-slate-200/80 flex items-start space-x-3">
-              <div
-                className={`w-10 h-10 rounded-xl ${selectedUser.avatarBg} text-white font-extrabold flex items-center justify-center text-sm shrink-0 shadow-xs`}
-              >
-                {selectedUser.avatarText}
-              </div>
-
-              <div className="flex-1 min-w-0">
-                <p className="font-extrabold text-slate-900 text-xs truncate">{selectedUser.name}</p>
-                <p className="text-[11px] text-slate-500 font-mono truncate">{selectedUser.email}</p>
-                <span className="inline-block mt-1 text-[10px] font-bold bg-blue-50 text-blue-700 px-2 py-0.5 rounded border border-blue-200">
-                  {selectedUser.roleName}
-                </span>
-
-                <div className="mt-2 pt-2 border-t border-slate-200/60 grid grid-cols-2 gap-2 text-[10px]">
-                  <div>
-                    <span className="text-slate-400">Staff ID:</span>
-                    <p className="font-mono font-bold text-slate-700">{selectedUser.employeeId}</p>
-                  </div>
-                  <div>
-                    <span className="text-slate-400">Timezone:</span>
-                    <p className="font-bold text-slate-700">{selectedUser.timezone}</p>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* SECTION: ACCESS LEVEL & RULES */}
-            <div className="space-y-1.5">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                Access Level &amp; Rules
-              </span>
-              <div className="p-2.5 bg-slate-50/60 rounded-lg border border-slate-200 text-[11px] space-y-1.5">
-                <div className="flex justify-between">
-                  <span className="text-slate-500">Access Scope:</span>
-                  <span className="font-bold text-slate-800">{selectedUser.accessScope}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-500">Database:</span>
-                  <span className="font-mono text-slate-700 font-bold">{selectedUser.database}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-500">Direct Staff Reports:</span>
-                  <span className="font-bold text-slate-800">{selectedUser.reportsCount} Team Leads</span>
-                </div>
-              </div>
-            </div>
-
-            {/* SECTION: MODULE ACCESS */}
-            <div className="space-y-1.5">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                Module Permissions
-              </span>
-              <div className="space-y-1 text-[11px]">
-                {Object.entries(selectedUser.permissions).map(([moduleName, permLevel]) => (
-                  <div key={moduleName} className="flex items-center justify-between p-1.5 rounded bg-slate-50 border border-slate-200/60">
-                    <span className="text-slate-700 font-medium">{moduleName}</span>
-                    <span
-                      className={`text-[9px] font-bold px-1.5 py-0.5 rounded ${
-                        permLevel === 'Full Access'
-                          ? 'bg-emerald-50 text-emerald-700'
-                          : permLevel === 'View, Edit, Approve'
-                          ? 'bg-blue-50 text-blue-700'
-                          : permLevel === 'View Only'
-                          ? 'bg-slate-100 text-slate-600'
-                          : 'bg-rose-50 text-rose-600'
-                      }`}
-                    >
-                      {permLevel}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* SECTION: SECURITY ACTIONS */}
-            <div className="space-y-2 pt-2 border-t border-slate-100">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                Security Actions
-              </span>
-              <div className="grid grid-cols-2 gap-2 text-xs">
-                <button
-                  onClick={() => alert(`Invitation email resent to ${selectedUser.email}!`)}
-                  className="px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 font-semibold text-slate-700 text-center"
-                >
-                  Resend Invite
-                </button>
-                <button
-                  onClick={() => alert(`Two-factor security reset for ${selectedUser.name}!`)}
-                  className="px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 font-semibold text-slate-700 text-center"
-                >
-                  Reset MFA
-                </button>
-              </div>
-
-              <button
-                onClick={() => alert(`All active sessions terminated for ${selectedUser.name}!`)}
-                className="w-full px-2.5 py-1.5 rounded-lg border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100 font-bold text-xs"
-              >
-                Log Out All Sessions (2)
-              </button>
-
-              <button
-                onClick={() => handleToggleUserStatus(selectedUser.id)}
-                className={`w-full px-2.5 py-1.5 rounded-lg font-bold text-xs shadow-xs text-white ${
-                  selectedUser.status === 'Suspended'
-                    ? 'bg-emerald-600 hover:bg-emerald-700'
-                    : 'bg-rose-600 hover:bg-rose-700'
-                }`}
-              >
-                {selectedUser.status === 'Suspended' ? 'Reactivate User Access' : 'Suspend User Access'}
-              </button>
-            </div>
-
-            {/* SECTION: RECENT ACTIVITY */}
-            <div className="space-y-1.5 pt-2 border-t border-slate-100">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                Recent Activity
-              </span>
-              <div className="space-y-2 text-[10px] text-slate-500">
-                {selectedUser.recentActivity.map((act, index) => (
-                  <div key={index} className="p-1.5 rounded bg-slate-50 border border-slate-200/60">
-                    <p className="font-semibold text-slate-800">{act.action}</p>
-                    <p className="text-slate-400 mt-0.5">{act.device} &bull; {act.time}</p>
-                  </div>
-                ))}
-              </div>
-            </div>
+        {/* Pagination */}
+        <div className="p-3 bg-slate-50/80 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+          <span>Showing {filteredUsers.length} of {users.length} Users</span>
+          <div className="flex items-center space-x-1">
+            <button className="px-2 py-0.5 rounded border border-slate-200 bg-white text-slate-600 hover:bg-slate-50">
+              &lt;
+            </button>
+            <button className="px-2 py-0.5 rounded border border-blue-500 bg-blue-50 text-blue-700 font-bold">
+              1
+            </button>
+            <button className="px-2 py-0.5 rounded border border-slate-200 bg-white text-slate-600 hover:bg-slate-50">
+              2
+            </button>
+            <button className="px-2 py-0.5 rounded border border-slate-200 bg-white text-slate-600 hover:bg-slate-50">
+              3
+            </button>
+            <span className="px-1 text-slate-400">&hellip;</span>
+            <button className="px-2 py-0.5 rounded border border-slate-200 bg-white text-slate-600 hover:bg-slate-50">
+              84
+            </button>
+            <button className="px-2 py-0.5 rounded border border-slate-200 bg-white text-slate-600 hover:bg-slate-50">
+              &gt;
+            </button>
           </div>
-        )}
+        </div>
       </div>
 
       {/* 7. ROLES & PERMISSIONS MATRIX TABLE */}
@@ -1082,7 +1040,7 @@ export const UsersRbacPage: React.FC = () => {
 
                   <td className="px-3 py-3 text-right">
                     <button
-                      onClick={() => alert(`Editing permissions for ${role.name}`)}
+                      onClick={() => toast.info(`Editing permissions for ${role.name}`)}
                       className="px-2 py-1 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 rounded text-[11px] font-semibold"
                     >
                       Change Rules
@@ -1095,60 +1053,164 @@ export const UsersRbacPage: React.FC = () => {
         </div>
       </div>
 
-      {/* 8. LIVE SECURITY LOG (BOTTOM PANEL) */}
-      <div className="bg-white rounded-xl border border-slate-200 shadow-xs p-5">
-        <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-          <h4 className="text-xs font-bold text-slate-900 uppercase tracking-wider flex items-center gap-2">
-            <Radio className="w-4 h-4 text-emerald-600 animate-pulse" />
-            <span>Live Security Log</span>
-          </h4>
-          <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
-            Realtime
-          </span>
-        </div>
+      {/* CLIENT / USER CARD POPUP MODAL */}
+      <Modal
+        isOpen={isInspectorModalOpen}
+        onClose={() => setIsInspectorModalOpen(false)}
+        title={selectedUser ? `${selectedUser.name}` : 'User Card'}
+        subtitle={selectedUser ? `${selectedUser.companyName} • ID: ${selectedUser.id}` : ''}
+        maxWidth="lg"
+      >
+        {selectedUser && (
+          <div className="space-y-4 text-xs">
+            {/* 1. Header Profile Banner */}
+            <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 flex items-start space-x-3.5">
+              <div
+                className={`w-12 h-12 rounded-xl ${selectedUser.avatarBg} text-white font-extrabold flex items-center justify-center text-base shrink-0 shadow-xs`}
+              >
+                {selectedUser.avatarText}
+              </div>
 
-        <div className="mt-3 space-y-2.5 text-xs">
-          <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200/80 flex items-center justify-between">
-            <div className="flex items-center space-x-2">
-              <span className="w-2 h-2 rounded-full bg-emerald-500" />
-              <span className="font-semibold text-slate-800">
-                USR-0912 (Marcus Vance) gave Client Super Admin role to USR-0841 (Dr. Evelyn Chen)
-              </span>
-            </div>
-            <span className="text-[11px] text-slate-400 font-mono">14 mins ago &bull; Security Check Passed</span>
-          </div>
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="font-extrabold text-slate-900 text-sm truncate">{selectedUser.name}</h3>
+                  <span
+                    className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                      selectedUser.status === 'Active'
+                        ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                        : selectedUser.status === 'Pending'
+                        ? 'bg-amber-50 text-amber-700 border border-amber-200'
+                        : 'bg-rose-50 text-rose-700 border border-rose-200'
+                    }`}
+                  >
+                    {selectedUser.status}
+                  </span>
+                </div>
 
-          <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200/80 flex items-center justify-between">
-            <div className="flex items-center space-x-2">
-              <span className="w-2 h-2 rounded-full bg-blue-500" />
-              <span className="font-semibold text-slate-800">
-                Two-factor reset requested for USR-0318 (S. Jenkins, Helios FinTech)
-              </span>
-            </div>
-            <span className="text-[11px] text-slate-400 font-mono">1 hour ago</span>
-          </div>
+                <p className="text-slate-500 font-mono text-[11px] truncate mt-0.5">{selectedUser.email}</p>
 
-          <div className="p-2.5 rounded-lg bg-rose-50 border border-rose-200/80 flex items-center justify-between">
-            <div className="flex items-center space-x-2">
-              <span className="w-2 h-2 rounded-full bg-rose-500" />
-              <span className="font-semibold text-rose-900">
-                Account Lockout: USR-0104 locked after 5 failed login attempts from IP 192.168.4.12
-              </span>
+                <div className="flex flex-wrap items-center gap-1.5 mt-2">
+                  <span className="text-[10px] font-bold bg-blue-50 text-blue-700 px-2 py-0.5 rounded border border-blue-200">
+                    {selectedUser.roleName}
+                  </span>
+                  <span className="text-[10px] font-medium text-slate-600 bg-white px-2 py-0.5 rounded border border-slate-200">
+                    {selectedUser.companyName}
+                  </span>
+                </div>
+              </div>
             </div>
-            <span className="text-[11px] text-rose-700 font-mono">3 hours ago &bull; Account Locked</span>
-          </div>
 
-          <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200/80 flex items-center justify-between">
-            <div className="flex items-center space-x-2">
-              <span className="w-2 h-2 rounded-full bg-emerald-500" />
-              <span className="font-semibold text-slate-800">
-                Database isolation verified for all 84 client companies
-              </span>
+            {/* 2. Key Account Details (Simple Grid) */}
+            <div className="space-y-1.5">
+              <h4 className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                Account Information
+              </h4>
+              <div className="grid grid-cols-2 gap-2.5 p-3.5 bg-slate-50/70 rounded-xl border border-slate-200 text-xs">
+                <div>
+                  <span className="text-slate-400 text-[11px] block">Staff ID</span>
+                  <p className="font-mono font-bold text-slate-800">{selectedUser.employeeId}</p>
+                </div>
+                <div>
+                  <span className="text-slate-400 text-[11px] block">Timezone</span>
+                  <p className="font-bold text-slate-800">{selectedUser.timezone}</p>
+                </div>
+                <div>
+                  <span className="text-slate-400 text-[11px] block">Access Scope</span>
+                  <p className="font-bold text-slate-800">{selectedUser.accessScope}</p>
+                </div>
+                <div>
+                  <span className="text-slate-400 text-[11px] block">Database</span>
+                  <p className="font-mono font-bold text-slate-800">{selectedUser.database}</p>
+                </div>
+                <div>
+                  <span className="text-slate-400 text-[11px] block">Direct Staff Reports</span>
+                  <p className="font-bold text-slate-800">{selectedUser.reportsCount} Team Leads</p>
+                </div>
+                <div>
+                  <span className="text-slate-400 text-[11px] block">Last Login</span>
+                  <p className="font-bold text-slate-800">{selectedUser.lastLogin}</p>
+                </div>
+              </div>
             </div>
-            <span className="text-[11px] text-slate-400 font-mono">5 hours ago &bull; Safe</span>
+
+            {/* 3. Module Permissions (Clean and Easy to Read) */}
+            <div className="space-y-1.5">
+              <h4 className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                Module Permissions
+              </h4>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {Object.entries(selectedUser.permissions).map(([moduleName, permLevel]) => (
+                  <div
+                    key={moduleName}
+                    className="flex items-center justify-between p-2 rounded-lg bg-slate-50 border border-slate-200/80 text-xs"
+                  >
+                    <span className="text-slate-700 font-medium truncate pr-2">{moduleName}</span>
+                    <span
+                      className={`text-[10px] font-bold px-2 py-0.5 rounded shrink-0 ${
+                        permLevel === 'Full Access'
+                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                          : permLevel === 'View, Edit, Approve'
+                          ? 'bg-blue-50 text-blue-700 border border-blue-200'
+                          : permLevel === 'View Only'
+                          ? 'bg-slate-100 text-slate-600 border border-slate-200'
+                          : 'bg-rose-50 text-rose-600 border border-rose-200'
+                      }`}
+                    >
+                      {permLevel}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* 4. Security Actions */}
+            <div className="pt-2 border-t border-slate-100 space-y-2">
+              <h4 className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                Security Actions
+              </h4>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => toast.success(`Invitation email resent to ${selectedUser.email}!`)}
+                  className="px-3 py-2 rounded-lg border border-slate-200 hover:bg-slate-50 font-semibold text-slate-700 text-center transition-colors"
+                >
+                  Resend Invite
+                </button>
+                <button
+                  type="button"
+                  onClick={() => toast.success(`Two-factor security reset for ${selectedUser.name}!`)}
+                  className="px-3 py-2 rounded-lg border border-slate-200 hover:bg-slate-50 font-semibold text-slate-700 text-center transition-colors"
+                >
+                  Reset MFA
+                </button>
+              </div>
+
+              <div className="flex items-center gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    handleToggleUserStatus(selectedUser.id);
+                  }}
+                  className={`flex-1 px-3 py-2 rounded-lg font-bold text-xs shadow-xs text-white transition-colors ${
+                    selectedUser.status === 'Suspended'
+                      ? 'bg-emerald-600 hover:bg-emerald-700'
+                      : 'bg-rose-600 hover:bg-rose-700'
+                  }`}
+                >
+                  {selectedUser.status === 'Suspended' ? 'Reactivate User Access' : 'Suspend User Access'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsInspectorModalOpen(false)}
+                  className="px-4 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-bold text-xs transition-colors"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
           </div>
-        </div>
-      </div>
+        )}
+      </Modal>
 
       {/* MODAL 1: CREATE USER */}
       <Modal
@@ -1282,7 +1344,7 @@ export const UsersRbacPage: React.FC = () => {
             </button>
             <button
               onClick={() => {
-                alert('Custom role created and added to security matrix!');
+                toast.success('Custom role created and added to security matrix!');
                 setIsCreateRoleModalOpen(false);
               }}
               className="px-4 py-2 bg-blue-600 text-white font-bold rounded-lg shadow-sm"
@@ -1329,7 +1391,7 @@ export const UsersRbacPage: React.FC = () => {
             </button>
             <button
               onClick={() => {
-                alert('Permissions updated for user!');
+                toast.success('Permissions updated for user!');
                 setIsAssignModalOpen(false);
               }}
               className="px-4 py-2 bg-blue-600 text-white font-bold rounded-lg shadow-sm"

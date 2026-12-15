@@ -23,6 +23,8 @@ public class LeaveRequest {
 
     private String employeeName;
 
+    private String applicantRole;
+
     /**
      * CASUAL, SICK, EARNED, UNPAID
      */
@@ -37,7 +39,7 @@ public class LeaveRequest {
     private String reason;
 
     /**
-     * PENDING_RM1, PENDING_RM2, APPROVED, REJECTED, CANCELLED
+     * PENDING_RM1, PENDING_RM2, PENDING_SUPER_ADMIN, APPROVED, REJECTED, CANCELLED
      */
     private String status;
 
@@ -47,8 +49,15 @@ public class LeaveRequest {
     private String reviewedByRm2;
     private Instant reviewedAtRm2;
 
+    private String rmAccountabilityNote;
+    private String rmAccountabilityStatus; // PENDING_MANAGER_REVIEW, ACKNOWLEDGED_BY_MANAGER, FLAGGED_BY_MANAGER
+    private String managerAuditNote;
+    private String managerAuditedBy;
+    private Instant managerAuditedAt;
+
     private String rejectionReason;
 
     private Instant createdAt;
     private Instant updatedAt;
 }
+

@@ -51,11 +51,11 @@ public final class RolePermissionMapping {
         ));
 
         MAPPINGS.put(Role.CLIENT_RM1, EnumSet.of(
-                Permission.USE, Permission.VIEW, Permission.ASSIGN, Permission.DELEGATE, Permission.CHANGE
+                Permission.USE, Permission.VIEW, Permission.EDIT, Permission.ASSIGN, Permission.DELEGATE, Permission.CHANGE
         ));
 
         MAPPINGS.put(Role.CLIENT_RM2, EnumSet.of(
-                Permission.USE, Permission.VIEW, Permission.ASSIGN, Permission.DELEGATE, Permission.CHANGE
+                Permission.USE, Permission.VIEW, Permission.EDIT, Permission.CONTROL, Permission.ASSIGN, Permission.DELEGATE, Permission.CHANGE
         ));
 
         MAPPINGS.put(Role.CLIENT_EMPLOYEE, EnumSet.of(

@@ -24,7 +24,6 @@ import org.springframework.stereotype.Service;
 import java.time.Instant;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Optional;
 import java.util.Set;
 
 @Slf4j
@@ -113,6 +112,17 @@ public class ClientOrganizationService {
                     "Onboarded client: " + saved.getName() + " with plan: " + saved.getPlanCode());
 
             return toResponse(saved);
+        } finally {
+            TenantContext.setTenantId(current);
+        }
+    }
+
+    public void deleteClient(String id) {
+        String current = TenantContext.getTenantId();
+        try {
+            TenantContext.setTenantId(TenantContext.PLATFORM_TENANT);
+            clientOrganizationRepository.deleteById(id);
+            recordAudit("CLIENT_DELETE", "CLIENT_ORGANIZATION", id, "SUCCESS", "Deleted client organization: " + id);
         } finally {
             TenantContext.setTenantId(current);
         }

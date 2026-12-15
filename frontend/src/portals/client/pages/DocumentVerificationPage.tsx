@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { clientApi, DocumentRecord } from '../../../services/api';
 import { Badge } from '../../../components/common/Badge';
 import { Modal } from '../../../components/common/Modal';
+import { toast } from '../../../components/common/Toast';
 import {
   Upload,
   CheckCircle,
@@ -12,8 +13,10 @@ import {
   RefreshCw,
   AlertCircle
 } from 'lucide-react';
+import { formatDisplayDate, useDateFormat } from '../../../utils/dateFormat';
 
 export default function DocumentVerificationPage() {
+  const dateFmt = useDateFormat();
   const [documents, setDocuments] = useState<DocumentRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState('');
@@ -81,8 +84,9 @@ export default function DocumentVerificationPage() {
     try {
       await clientApi.verifyDocument(docId, 'VERIFIED');
       await fetchDocuments();
+      toast.success('Document verified successfully!');
     } catch (err: any) {
-      alert('Verification failed: ' + (err.response?.data?.message || err.message));
+      toast.error('Verification failed: ' + (err.response?.data?.message || err.message));
     }
   };
 
@@ -97,8 +101,9 @@ export default function DocumentVerificationPage() {
       setSelectedDoc(null);
       setRejectReason('');
       await fetchDocuments();
+      toast.warning('Document marked as rejected.');
     } catch (err: any) {
-      alert('Rejection failed: ' + (err.response?.data?.message || err.message));
+      toast.error('Rejection failed: ' + (err.response?.data?.message || err.message));
     } finally {
       setSubmitting(false);
     }
@@ -256,7 +261,7 @@ export default function DocumentVerificationPage() {
                       )}
                     </td>
                     <td className="px-5 py-3.5 text-slate-500">
-                      {new Date(doc.uploadedAt).toLocaleDateString()}
+                      {formatDisplayDate(doc.uploadedAt, dateFmt)}
                     </td>
                     <td className="px-5 py-3.5 text-right space-x-2">
                       {doc.status === 'PENDING' && (
@@ -278,15 +283,29 @@ export default function DocumentVerificationPage() {
                           </button>
                         </>
                       )}
-                      <a
-                        href={clientApi.downloadDocumentUrl(doc.id)}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex items-center space-x-1 px-2.5 py-1 bg-slate-50 text-slate-700 hover:bg-slate-100 font-semibold rounded text-[11px] border border-slate-200 transition-colors"
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          try {
+                            const res = await clientApi.downloadDocumentBlob(doc.id);
+                            const blob = new Blob([res.data], { type: doc.contentType || 'application/octet-stream' });
+                            const url = URL.createObjectURL(blob);
+                            const a = document.createElement('a');
+                            a.href = url;
+                            a.download = doc.originalFileName || `${doc.title || 'document'}.pdf`;
+                            document.body.appendChild(a);
+                            a.click();
+                            a.remove();
+                            setTimeout(() => URL.revokeObjectURL(url), 10000);
+                          } catch (err: any) {
+                            toast.error(err?.response?.data?.message || 'Failed to download document.');
+                          }
+                        }}
+                        className="inline-flex items-center space-x-1 px-2.5 py-1 bg-slate-50 text-slate-700 hover:bg-slate-100 font-semibold rounded text-[11px] border border-slate-200 transition-colors cursor-pointer"
                       >
                         <Download className="w-3 h-3" />
                         <span>Download</span>
-                      </a>
+                      </button>
                     </td>
                   </tr>
                 ))

@@ -1,22 +1,30 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import { platformApi, ClientOrganization } from '../../../services/api';
 import {
   CreditCard,
   ShieldCheck,
   Plus,
   Search,
   Layers,
+  UserPlus,
+  LayoutDashboard,
+  ClipboardList,
+  Award,
+  Users,
+  CalendarCheck,
+  GraduationCap,
   TrendingUp,
-  Clock,
-  ShieldAlert,
-  Server,
-  FileText,
-  UserPlus
+  LogOut,
+  ArrowRight
 } from 'lucide-react';
 import { Modal } from '../../../components/common/Modal';
+import { toast } from '../../../components/common/Toast';
 
 interface ClientFleetItem {
   id: string;
+  slug?: string;
   name: string;
   domain: string;
   logoColor: string;
@@ -27,95 +35,162 @@ interface ClientFleetItem {
   expiringInDays?: number;
 }
 
-const INITIAL_CLIENTS: ClientFleetItem[] = [
-  {
-    id: 'CL-084',
-    name: 'Nexus Omni Logistics',
-    domain: 'nexuslogistics.com',
-    logoColor: 'bg-emerald-600',
-    adminName: 'Marcus Vance',
-    workforceCount: 8450,
-    plan: 'Enterprise Plus',
-    status: 'Active',
-  },
-  {
-    id: 'CL-083',
-    name: 'Biologix Therapeutics',
-    domain: 'biologixrx.com',
-    logoColor: 'bg-blue-600',
-    adminName: 'Dr. Evelyn Chen',
-    workforceCount: 3120,
-    plan: 'Enterprise Plus',
-    status: 'Active',
-  },
-  {
-    id: 'CL-079',
-    name: 'Quantum Retail Ltd',
-    domain: 'quantumretail.io',
-    logoColor: 'bg-amber-600',
-    adminName: 'Alistair Wright',
-    workforceCount: 14200,
-    plan: 'Premium',
-    status: 'Expiring',
-    expiringInDays: 14,
-  },
-  {
-    id: 'CL-074',
-    name: 'Helios Fintech Global',
-    domain: 'heliosfintech.com',
-    logoColor: 'bg-indigo-600',
-    adminName: 'S. Jenkins',
-    workforceCount: 1890,
-    plan: 'Enterprise Plus',
-    status: 'Expiring',
-    expiringInDays: 22,
-  },
-  {
-    id: 'CL-068',
-    name: 'Vanguard Logistics APAC',
-    domain: 'vanguardapac.com',
-    logoColor: 'bg-purple-600',
-    adminName: 'Rajesh K. Mehta',
-    workforceCount: 9840,
-    plan: 'Premium',
-    status: 'Upgrade Pending',
-  },
-  {
-    id: 'CL-051',
-    name: 'Starlight Media Corp',
-    domain: 'starlightmedia.com',
-    logoColor: 'bg-slate-700',
-    adminName: 'Priya S. Nambiar',
-    workforceCount: 850,
-    plan: 'Essential',
-    status: 'Suspended',
-  },
-];
-
 interface ModuleControlItem {
   id: string;
   name: string;
-  shortDesc: string;
-  activeOrgs: number;
-  totalOrgs: number;
+  description: string;
+  planAvailability: string;
+  colorBg: string;
+  colorText: string;
+  icon: React.ElementType;
   enabled: boolean;
 }
 
-const INITIAL_MODULES: ModuleControlItem[] = [
-  { id: 'welcome', name: 'Welcome', shortDesc: 'Portal & Quick Start', activeOrgs: 84, totalOrgs: 84, enabled: true },
-  { id: 'hire', name: 'Hire', shortDesc: 'Jobs & Interviews', activeOrgs: 75, totalOrgs: 84, enabled: true },
-  { id: 'onboard', name: 'Onboard', shortDesc: 'Docs & Welcome Kit', activeOrgs: 81, totalOrgs: 84, enabled: true },
-  { id: 'performance', name: 'Performance', shortDesc: 'Goals & Reviews', activeOrgs: 84, totalOrgs: 84, enabled: true },
-  { id: 'people', name: 'People Mgmt', shortDesc: 'Directory & Org Tree', activeOrgs: 84, totalOrgs: 84, enabled: true },
-  { id: 'attendance', name: 'Attendance', shortDesc: 'Clock In & Leaves', activeOrgs: 72, totalOrgs: 84, enabled: true },
-  { id: 'train', name: 'Train & Accel', shortDesc: 'Courses & Skills', activeOrgs: 63, totalOrgs: 84, enabled: true },
-  { id: 'progress', name: 'Progress', shortDesc: 'Career Milestones', activeOrgs: 67, totalOrgs: 84, enabled: true },
-  { id: 'exit', name: 'Exit & Alumni', shortDesc: 'Clearance & Network', activeOrgs: 59, totalOrgs: 84, enabled: true },
-];
-
 export const SuperAdminDashboardPage: React.FC = () => {
-  const [clients, setClients] = useState<ClientFleetItem[]>(INITIAL_CLIENTS);
-  const [modules, setModules] = useState<ModuleControlItem[]>(INITIAL_MODULES);
+  const { data: clientsResponse, isLoading: clientsLoading, refetch: refetchClients } = useQuery({
+    queryKey: ['platform-clients'],
+    queryFn: () => platformApi.listClients(),
+  });
+
+  const { data: statsResponse } = useQuery({
+    queryKey: ['platform-monitoring-stats'],
+    queryFn: () => platformApi.getMonitoringStats(),
+  });
+
+  const rawClients = clientsResponse?.data?.data || [];
+  const stats = statsResponse?.data?.data;
+
+  const mapClientToFleet = (org: ClientOrganization): ClientFleetItem => {
+    const planName = org.planCode === 'FR_DAILY_ESSENTIAL' ? 'Essential' : org.planCode === 'FR_DAILY_PREMIUM' ? 'Enterprise Plus' : 'Premium';
+    return {
+      id: org.slug ? org.slug.toUpperCase() : org.id,
+      slug: org.slug || org.id,
+      name: org.name,
+      domain: `${org.slug || 'company'}.com`,
+      logoColor: 'bg-emerald-600',
+      adminName: 'Primary Admin',
+      workforceCount: org.employeeCount || 0,
+      plan: planName as any,
+      status: org.status === 'ACTIVE' ? 'Active' : 'Suspended',
+    };
+  };
+
+  const clients: ClientFleetItem[] = rawClients.map(mapClientToFleet);
+
+  const [modulesState, setModulesState] = useState<Record<string, boolean>>({
+    welcome: true,
+    hire: true,
+    onboard: true,
+    performance: true,
+    people: true,
+    attendance: true,
+    train: true,
+    progress: true,
+    exit: true,
+  });
+
+  const handleToggleModule = (modId: string) => {
+    setModulesState(prev => ({
+      ...prev,
+      [modId]: !prev[modId],
+    }));
+  };
+
+  const modules: ModuleControlItem[] = [
+    {
+      id: 'welcome',
+      name: 'Welcome & Dashboard',
+      description: 'Company home page, announcements, and quick tools.',
+      planAvailability: 'Included in all plans',
+      colorBg: 'bg-blue-50',
+      colorText: 'text-blue-600',
+      icon: LayoutDashboard,
+      enabled: modulesState.welcome,
+    },
+    {
+      id: 'hire',
+      name: 'Hiring & Jobs',
+      description: 'Post job openings, track candidates, and plan interviews.',
+      planAvailability: 'Growth & Enterprise plans',
+      colorBg: 'bg-emerald-50',
+      colorText: 'text-emerald-600',
+      icon: UserPlus,
+      enabled: modulesState.hire,
+    },
+    {
+      id: 'onboard',
+      name: 'New Hire Onboarding',
+      description: 'Employee welcome paperwork, documents, and first-day setup.',
+      planAvailability: 'Growth & Enterprise plans',
+      colorBg: 'bg-purple-50',
+      colorText: 'text-purple-600',
+      icon: ClipboardList,
+      enabled: modulesState.onboard,
+    },
+    {
+      id: 'performance',
+      name: 'Performance & Reviews',
+      description: 'Set employee goals, quarterly reviews, and track progress.',
+      planAvailability: 'Growth & Enterprise plans',
+      colorBg: 'bg-amber-50',
+      colorText: 'text-amber-600',
+      icon: Award,
+      enabled: modulesState.performance,
+    },
+    {
+      id: 'people',
+      name: 'People Directory',
+      description: 'Employee profiles, work contacts, and company organization chart.',
+      planAvailability: 'Included in all plans',
+      colorBg: 'bg-indigo-50',
+      colorText: 'text-indigo-600',
+      icon: Users,
+      enabled: modulesState.people,
+    },
+    {
+      id: 'attendance',
+      name: 'Attendance & Shifts',
+      description: 'Daily check-in and check-out, working hours, and time off.',
+      planAvailability: 'Included in all plans',
+      colorBg: 'bg-teal-50',
+      colorText: 'text-teal-600',
+      icon: CalendarCheck,
+      enabled: modulesState.attendance,
+    },
+    {
+      id: 'train',
+      name: 'Training & Courses',
+      description: 'Assign learning materials and track skill certifications.',
+      planAvailability: 'Enterprise plan only',
+      colorBg: 'bg-rose-50',
+      colorText: 'text-rose-600',
+      icon: GraduationCap,
+      enabled: modulesState.train,
+    },
+    {
+      id: 'progress',
+      name: 'Career Growth',
+      description: 'Career path planning, promotions, and milestone tracking.',
+      planAvailability: 'Enterprise plan only',
+      colorBg: 'bg-cyan-50',
+      colorText: 'text-cyan-600',
+      icon: TrendingUp,
+      enabled: modulesState.progress,
+    },
+    {
+      id: 'exit',
+      name: 'Exit & Offboarding',
+      description: 'Clearance checklist, asset return, and alumni contact records.',
+      planAvailability: 'Enterprise plan only',
+      colorBg: 'bg-slate-100',
+      colorText: 'text-slate-700',
+      icon: LogOut,
+      enabled: modulesState.exit,
+    },
+  ];
+
+  const activeModulesCount = Object.values(modulesState).filter(Boolean).length;
+
   const [planFilter, setPlanFilter] = useState('ALL');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [searchTerm, setSearchTerm] = useState('');
@@ -129,46 +204,51 @@ export const SuperAdminDashboardPage: React.FC = () => {
   const [newClientAdmin, setNewClientAdmin] = useState('');
   const [newClientPlan, setNewClientPlan] = useState<'Enterprise Plus' | 'Premium' | 'Essential'>('Enterprise Plus');
 
-  // Toggle Module
-  const handleToggleModule = (modId: string) => {
-    setModules((prev) =>
-      prev.map((m) => (m.id === modId ? { ...m, enabled: !m.enabled } : m))
-    );
-  };
 
   // Toggle Client Status (Suspend / Reactivate)
-  const handleToggleClientStatus = (clientId: string) => {
-    setClients((prev) =>
-      prev.map((c) => {
-        if (c.id === clientId) {
-          const nextStatus = c.status === 'Suspended' ? 'Active' : 'Suspended';
-          return { ...c, status: nextStatus };
-        }
-        return c;
-      })
-    );
+  const handleToggleClientStatus = async (client: ClientFleetItem) => {
+    const nextStatus = client.status === 'Suspended' ? 'ACTIVE' : 'SUSPENDED';
+    try {
+      await platformApi.updateClientStatus(client.slug || client.id.toLowerCase(), nextStatus);
+      await refetchClients();
+      toast.success(`Client status updated to ${nextStatus}!`);
+    } catch (err: any) {
+      toast.error('Failed to update status: ' + (err.response?.data?.message || err.message));
+    }
   };
 
   // Add Client Submission
-  const handleAddClientSubmit = (e: React.FormEvent) => {
+  const handleAddClientSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newClientName) return;
-    const newId = `CL-0${clients.length + 85}`;
-    const newEntry: ClientFleetItem = {
-      id: newId,
-      name: newClientName,
-      domain: newClientDomain || `${newClientName.toLowerCase().replace(/\s+/g, '')}.com`,
-      logoColor: 'bg-emerald-600',
-      adminName: newClientAdmin || 'System Administrator',
-      workforceCount: 100,
-      plan: newClientPlan,
-      status: 'Active',
-    };
-    setClients([newEntry, ...clients]);
-    setIsAddClientModalOpen(false);
-    setNewClientName('');
-    setNewClientDomain('');
-    setNewClientAdmin('');
+    try {
+      const slug = newClientName.toLowerCase().replace(/[^a-z0-9]/g, '');
+      const planCode =
+        newClientPlan === 'Essential'
+          ? 'FR_DAILY_ESSENTIAL'
+          : newClientPlan === 'Premium'
+          ? 'FR_DAILY_CORE'
+          : 'FR_DAILY_PREMIUM';
+
+      await platformApi.createClient({
+        name: newClientName,
+        slug: slug,
+        contactEmail: `admin@${slug}.com`,
+        contactPhone: '+919000000000',
+        planCode: planCode,
+        initialAdminName: newClientAdmin || 'Administrator',
+        initialAdminPassword: 'Client@12345',
+      });
+
+      await refetchClients();
+      setIsAddClientModalOpen(false);
+      setNewClientName('');
+      setNewClientDomain('');
+      setNewClientAdmin('');
+      toast.success(`Client ${newClientName} onboarded and database provisioned!`);
+    } catch (err: any) {
+      toast.error('Failed to onboard client: ' + (err.response?.data?.message || err.message));
+    }
   };
 
   const filteredClients = clients.filter((c) => {
@@ -221,32 +301,17 @@ export const SuperAdminDashboardPage: React.FC = () => {
             <ShieldCheck className="w-3.5 h-3.5 text-slate-500" />
             <span>Roles &amp; Permissions</span>
           </Link>
-          <Link
-            to="/portal/finding-roots/monitoring"
-            className="inline-flex items-center space-x-1.5 px-3 py-1.5 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-lg shadow-xs transition-colors"
-          >
-            <FileText className="w-3.5 h-3.5 text-slate-500" />
-            <span>Reports</span>
-          </Link>
-        </div>
-
-        <div className="flex items-center space-x-2">
-          <span className="inline-flex items-center space-x-1.5 px-2.5 py-1 bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold rounded-lg">
-            <Server className="w-3.5 h-3.5 text-emerald-600" />
-            <span>Health: 18 Nodes Online</span>
-          </span>
         </div>
       </div>
 
-      {/* 4. KEY METRICS STAT CARDS (ROW OF 7 CARDS) */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-3">
+      {/* 4. KEY METRICS STAT CARDS (ROW OF 5 CARDS) */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
         {/* Total Clients */}
         <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-xs flex flex-col justify-between">
           <div>
             <p className="text-[10px] uppercase font-bold text-slate-400 tracking-wider">Total Clients</p>
             <div className="flex items-baseline space-x-1.5 mt-1">
-              <span className="text-xl font-extrabold text-slate-900">84</span>
-              <span className="text-[10px] text-emerald-600 font-bold">+4</span>
+              <span className="text-xl font-extrabold text-slate-900">{clients.length}</span>
             </div>
           </div>
           <Link to="/portal/finding-roots/clients" className="text-[11px] font-bold text-blue-600 hover:underline mt-3 flex items-center">
@@ -259,8 +324,7 @@ export const SuperAdminDashboardPage: React.FC = () => {
           <div>
             <p className="text-[10px] uppercase font-bold text-slate-400 tracking-wider">Active Clients</p>
             <div className="flex items-baseline space-x-1.5 mt-1">
-              <span className="text-xl font-extrabold text-slate-900">78</span>
-              <span className="text-[10px] text-emerald-600 font-bold">92.8%</span>
+              <span className="text-xl font-extrabold text-slate-900">{clients.filter(c => c.status === 'Active').length}</span>
             </div>
           </div>
           <Link to="/portal/finding-roots/clients" className="text-[11px] font-bold text-emerald-600 hover:underline mt-3 flex items-center">
@@ -273,7 +337,7 @@ export const SuperAdminDashboardPage: React.FC = () => {
           <div>
             <p className="text-[10px] uppercase font-bold text-slate-400 tracking-wider">Total Users</p>
             <div className="flex items-baseline space-x-1.5 mt-1">
-              <span className="text-xl font-extrabold text-slate-900">4,210</span>
+              <span className="text-xl font-extrabold text-slate-900">{stats?.totalUsersAcrossPlatform || 0}</span>
               <span className="text-[10px] text-blue-600 font-bold">Active</span>
             </div>
           </div>
@@ -287,8 +351,7 @@ export const SuperAdminDashboardPage: React.FC = () => {
           <div>
             <p className="text-[10px] uppercase font-bold text-amber-700 tracking-wider">Expiring Subscriptions</p>
             <div className="flex items-baseline space-x-1.5 mt-1">
-              <span className="text-xl font-extrabold text-amber-900">6</span>
-              <span className="text-[10px] text-amber-700 font-bold">&lt;30 Days</span>
+              <span className="text-xl font-extrabold text-amber-900">{clients.filter(c => c.status === 'Expiring').length}</span>
             </div>
           </div>
           <Link to="/portal/finding-roots/subscriptions" className="text-[11px] font-bold text-amber-800 hover:underline mt-3 flex items-center">
@@ -301,96 +364,108 @@ export const SuperAdminDashboardPage: React.FC = () => {
           <div>
             <p className="text-[10px] uppercase font-bold text-slate-400 tracking-wider">Pending Approvals</p>
             <div className="flex items-baseline space-x-1.5 mt-1">
-              <span className="text-xl font-extrabold text-slate-900">5</span>
-              <span className="text-[10px] text-purple-600 font-bold">In Review</span>
+              <span className="text-xl font-extrabold text-slate-900">{clients.filter(c => c.status === 'Upgrade Pending').length}</span>
             </div>
           </div>
           <Link to="/portal/finding-roots/clients" className="text-[11px] font-bold text-purple-600 hover:underline mt-3 flex items-center">
             Review Pending &rarr;
           </Link>
         </div>
-
-        {/* Total Employees */}
-        <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-xs flex flex-col justify-between">
-          <div>
-            <p className="text-[10px] uppercase font-bold text-slate-400 tracking-wider">Total Employees</p>
-            <div className="flex items-baseline space-x-1.5 mt-1">
-              <span className="text-xl font-extrabold text-slate-900">68,420</span>
-              <span className="text-[10px] text-emerald-600 font-bold">+1,240</span>
-            </div>
-          </div>
-          <Link to="/portal/finding-roots/monitoring" className="text-[11px] font-bold text-emerald-600 hover:underline mt-3 flex items-center">
-            View Employees &rarr;
-          </Link>
-        </div>
-
-        {/* System Status */}
-        <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-xs flex flex-col justify-between">
-          <div>
-            <p className="text-[10px] uppercase font-bold text-slate-400 tracking-wider">System Status</p>
-            <div className="flex items-baseline space-x-1.5 mt-1">
-              <span className="text-xl font-extrabold text-emerald-600">99.98%</span>
-              <span className="text-[10px] text-slate-600 font-bold">Online</span>
-            </div>
-          </div>
-          <Link to="/portal/finding-roots/maintenance" className="text-[11px] font-bold text-emerald-600 hover:underline mt-3 flex items-center">
-            View Health &rarr;
-          </Link>
-        </div>
       </div>
 
-      {/* 5. WFMS CANONICAL MODULE MESH CONTROL */}
+      {/* 5. PLATFORM MODULES CONTROL */}
       <div className="bg-white rounded-xl border border-slate-200 shadow-xs p-5">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-slate-100 gap-2">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-slate-100 gap-3">
           <div>
-            <h3 className="text-sm font-bold text-slate-900 tracking-tight flex items-center gap-2">
-              <Layers className="w-4 h-4 text-emerald-600" />
-              <span>System Modules</span>
-            </h3>
+            <div className="flex items-center gap-2">
+              <div className="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                <Layers className="w-4 h-4" />
+              </div>
+              <h3 className="text-sm font-bold text-slate-900 tracking-tight">
+                System Features &amp; Modules
+              </h3>
+            </div>
+            <p className="text-xs text-slate-500 mt-1">
+              The 9 core workforce tools available for your client companies. You can turn any tool on or off.
+            </p>
           </div>
-          <span className="inline-flex items-center space-x-1.5 px-3 py-1 bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold rounded-full">
-            <span className="w-2 h-2 rounded-full bg-emerald-500" />
-            <span>9 / 9 Active</span>
-          </span>
+
+          <div className="flex items-center gap-3 self-start sm:self-auto">
+            <span className="inline-flex items-center space-x-1.5 px-3 py-1 bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold rounded-full">
+              <span className="w-2 h-2 rounded-full bg-emerald-500" />
+              <span>{activeModulesCount} of 9 Active</span>
+            </span>
+
+            <Link
+              to="/portal/finding-roots/modules-control"
+              className="text-xs font-bold text-blue-600 hover:text-blue-800 flex items-center gap-1 transition-colors"
+            >
+              <span>Manage Details</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
+          </div>
         </div>
 
-        {/* 9 Modules Grid */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 lg:grid-cols-9 gap-3 mt-4">
-          {modules.map((m) => (
-            <div
-              key={m.id}
-              className={`p-3 rounded-xl border transition-all text-center flex flex-col justify-between ${
-                m.enabled
-                  ? 'bg-slate-50/70 border-slate-200 hover:border-emerald-300'
-                  : 'bg-slate-100/60 border-slate-200 opacity-60'
-              }`}
-            >
-              <div>
-                <p className="text-xs font-bold text-slate-900 leading-tight">{m.name}</p>
-              </div>
+        {/* 9 Modules - 3x3 Responsive Grid */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5 mt-4">
+          {modules.map((m) => {
+            const Icon = m.icon;
+            return (
+              <div
+                key={m.id}
+                className={`p-3.5 rounded-xl border transition-all flex flex-col justify-between ${
+                  m.enabled
+                    ? 'bg-white border-slate-200/90 hover:border-slate-300 hover:shadow-xs'
+                    : 'bg-slate-50 border-slate-200/60 opacity-60'
+                }`}
+              >
+                <div>
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-center gap-2.5">
+                      <div className={`w-8 h-8 rounded-lg ${m.colorBg} ${m.colorText} flex items-center justify-center shrink-0`}>
+                        <Icon className="w-4 h-4" />
+                      </div>
+                      <h4 className="text-xs font-bold text-slate-900 leading-snug">
+                        {m.name}
+                      </h4>
+                    </div>
 
-              <div className="mt-3 pt-2 border-t border-slate-200/60 flex items-center justify-between">
-                <span className="text-[10px] font-semibold text-slate-600 flex items-center gap-1">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                  {m.activeOrgs}/{m.totalOrgs} Orgs
-                </span>
-                <button
-                  type="button"
-                  onClick={() => handleToggleModule(m.id)}
-                  className={`w-7 h-4 rounded-full transition-colors relative flex items-center px-0.5 ${
-                    m.enabled ? 'bg-emerald-600' : 'bg-slate-300'
-                  }`}
-                  title={m.enabled ? 'Turn Off' : 'Turn On'}
-                >
-                  <span
-                    className={`w-3 h-3 rounded-full bg-white transition-transform ${
-                      m.enabled ? 'translate-x-3' : 'translate-x-0'
-                    }`}
-                  />
-                </button>
+                    {/* Toggle Switch */}
+                    <button
+                      type="button"
+                      onClick={() => handleToggleModule(m.id)}
+                      className={`w-8 h-4.5 rounded-full transition-colors relative flex items-center px-0.5 shrink-0 ${
+                        m.enabled ? 'bg-emerald-600' : 'bg-slate-300'
+                      }`}
+                      title={m.enabled ? 'Click to turn off' : 'Click to turn on'}
+                    >
+                      <span
+                        className={`w-3.5 h-3.5 rounded-full bg-white shadow-xs transition-transform ${
+                          m.enabled ? 'translate-x-3.5' : 'translate-x-0'
+                        }`}
+                      />
+                    </button>
+                  </div>
+
+                  <p className="text-[11px] text-slate-500 mt-2 leading-relaxed">
+                    {m.description}
+                  </p>
+                </div>
+
+                <div className="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between text-[11px]">
+                  <span className="text-slate-500 font-medium">
+                    {m.planAvailability}
+                  </span>
+                  <span className={`font-semibold flex items-center gap-1.5 ${
+                    m.enabled ? 'text-emerald-700' : 'text-slate-400'
+                  }`}>
+                    <span className={`w-1.5 h-1.5 rounded-full ${m.enabled ? 'bg-emerald-500' : 'bg-slate-400'}`} />
+                    {m.enabled ? 'Active' : 'Turned Off'}
+                  </span>
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </div>
 
@@ -466,342 +541,110 @@ export const SuperAdminDashboardPage: React.FC = () => {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {filteredClients.map((client) => (
-                <tr key={client.id} className="hover:bg-slate-50/60 transition-colors">
-                  <td className="px-4 py-3 font-mono font-bold text-slate-700">
-                    {client.id}
-                  </td>
-                  <td className="px-4 py-3">
-                    <div className="flex items-center space-x-2.5">
-                      <div
-                        className={`w-7 h-7 rounded-lg ${client.logoColor} text-white font-bold flex items-center justify-center text-xs shrink-0 shadow-xs`}
-                      >
-                        {client.name.substring(0, 2).toUpperCase()}
-                      </div>
-                      <div>
-                        <p className="font-bold text-slate-900">{client.name}</p>
-                        <p className="text-[11px] text-slate-400 font-mono">{client.domain}</p>
-                      </div>
-                    </div>
-                  </td>
-                  <td className="px-4 py-3 text-slate-700 font-medium">
-                    {client.adminName}
-                  </td>
-                  <td className="px-4 py-3 text-right font-mono font-bold text-slate-800">
-                    {client.workforceCount.toLocaleString()}
-                  </td>
-                  <td className="px-4 py-3">
-                    <span
-                      className={`inline-flex px-2 py-0.5 rounded text-[10px] font-bold ${
-                        client.plan === 'Enterprise Plus'
-                          ? 'bg-blue-50 text-blue-700 border border-blue-200'
-                          : client.plan === 'Premium'
-                          ? 'bg-purple-50 text-purple-700 border border-purple-200'
-                          : 'bg-slate-100 text-slate-700 border border-slate-200'
-                      }`}
-                    >
-                      {client.plan}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3">
-                    {client.status === 'Active' && (
-                      <span className="inline-flex items-center space-x-1.5 text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200 text-[10px] font-bold">
-                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                        <span>Active</span>
-                      </span>
-                    )}
-                    {client.status === 'Expiring' && (
-                      <span className="inline-flex items-center space-x-1.5 text-amber-800 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200 text-[10px] font-bold">
-                        <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
-                        <span>Expiring ({client.expiringInDays}d)</span>
-                      </span>
-                    )}
-                    {client.status === 'Upgrade Pending' && (
-                      <span className="inline-flex items-center space-x-1.5 text-blue-700 bg-blue-50 px-2 py-0.5 rounded-full border border-blue-200 text-[10px] font-bold">
-                        <span className="w-1.5 h-1.5 rounded-full bg-blue-500" />
-                        <span>Upgrade Pending</span>
-                      </span>
-                    )}
-                    {client.status === 'Suspended' && (
-                      <span className="inline-flex items-center space-x-1.5 text-rose-700 bg-rose-50 px-2 py-0.5 rounded-full border border-rose-200 text-[10px] font-bold">
-                        <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
-                        <span>Suspended</span>
-                      </span>
-                    )}
-                  </td>
-                  <td className="px-4 py-3 text-right space-x-2">
-                    <button
-                      onClick={() => handleToggleClientStatus(client.id)}
-                      className={`px-2.5 py-1 text-[11px] font-bold rounded border transition-colors ${
-                        client.status === 'Suspended'
-                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
-                          : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200'
-                      }`}
-                    >
-                      {client.status === 'Suspended' ? 'Reactivate' : 'Suspend'}
-                    </button>
-                    <Link
-                      to="/portal/finding-roots/clients"
-                      className="px-2.5 py-1 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 rounded text-[11px] font-semibold"
-                    >
-                      Manage
-                    </Link>
+              {clientsLoading ? (
+                <tr>
+                  <td colSpan={7} className="px-4 py-8 text-center text-slate-400 text-xs">
+                    Loading client fleet from database...
                   </td>
                 </tr>
-              ))}
+              ) : filteredClients.length === 0 ? (
+                <tr>
+                  <td colSpan={7} className="px-4 py-8 text-center text-slate-400 text-xs">
+                    No client organizations registered. Click "Add Client" to onboard an organization.
+                  </td>
+                </tr>
+              ) : (
+                filteredClients.map((client) => (
+                  <tr key={client.id} className="hover:bg-slate-50/60 transition-colors">
+                    <td className="px-4 py-3 font-mono font-bold text-slate-700">
+                      {client.id}
+                    </td>
+                    <td className="px-4 py-3">
+                      <div className="flex items-center space-x-2.5">
+                        <div
+                          className={`w-7 h-7 rounded-lg ${client.logoColor} text-white font-bold flex items-center justify-center text-xs shrink-0 shadow-xs`}
+                        >
+                          {client.name.substring(0, 2).toUpperCase()}
+                        </div>
+                        <div>
+                          <p className="font-bold text-slate-900">{client.name}</p>
+                          <p className="text-[11px] text-slate-400 font-mono">{client.domain}</p>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="px-4 py-3 text-slate-700 font-medium">
+                      {client.adminName}
+                    </td>
+                    <td className="px-4 py-3 text-right font-mono font-bold text-slate-800">
+                      {client.workforceCount.toLocaleString()}
+                    </td>
+                    <td className="px-4 py-3">
+                      <span
+                        className={`inline-flex px-2 py-0.5 rounded text-[10px] font-bold ${
+                          client.plan === 'Enterprise Plus'
+                            ? 'bg-blue-50 text-blue-700 border border-blue-200'
+                            : client.plan === 'Premium'
+                            ? 'bg-purple-50 text-purple-700 border border-purple-200'
+                            : 'bg-slate-100 text-slate-700 border border-slate-200'
+                        }`}
+                      >
+                        {client.plan}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3">
+                      {client.status === 'Active' && (
+                        <span className="inline-flex items-center space-x-1.5 text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200 text-[10px] font-bold">
+                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                          <span>Active</span>
+                        </span>
+                      )}
+                      {client.status === 'Expiring' && (
+                        <span className="inline-flex items-center space-x-1.5 text-amber-800 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200 text-[10px] font-bold">
+                          <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+                          <span>Expiring ({client.expiringInDays}d)</span>
+                        </span>
+                      )}
+                      {client.status === 'Upgrade Pending' && (
+                        <span className="inline-flex items-center space-x-1.5 text-blue-700 bg-blue-50 px-2 py-0.5 rounded-full border border-blue-200 text-[10px] font-bold">
+                          <span className="w-1.5 h-1.5 rounded-full bg-blue-500" />
+                          <span>Upgrade Pending</span>
+                        </span>
+                      )}
+                      {client.status === 'Suspended' && (
+                        <span className="inline-flex items-center space-x-1.5 text-rose-700 bg-rose-50 px-2 py-0.5 rounded-full border border-rose-200 text-[10px] font-bold">
+                          <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
+                          <span>Suspended</span>
+                        </span>
+                      )}
+                    </td>
+                    <td className="px-4 py-3 text-right space-x-2">
+                      <button
+                        onClick={() => handleToggleClientStatus(client)}
+                        className={`px-2.5 py-1 text-[11px] font-bold rounded border transition-colors ${
+                          client.status === 'Suspended'
+                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
+                            : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200'
+                        }`}
+                      >
+                        {client.status === 'Suspended' ? 'Reactivate' : 'Suspend'}
+                      </button>
+                      <Link
+                        to="/portal/finding-roots/clients"
+                        className="px-2.5 py-1 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 rounded text-[11px] font-semibold"
+                      >
+                        Manage
+                      </Link>
+                    </td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>
 
         {/* Pagination Footer */}
         <div className="p-3.5 bg-slate-50/75 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
-          <span>Showing 1 to {filteredClients.length} of 84 client organizations</span>
-          <div className="flex items-center space-x-1">
-            <button className="px-2.5 py-1 rounded border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 disabled:opacity-50">
-              Previous
-            </button>
-            <button className="px-2.5 py-1 rounded border border-blue-500 bg-blue-50 text-blue-700 font-bold">
-              1
-            </button>
-            <button className="px-2.5 py-1 rounded border border-slate-200 bg-white text-slate-600 hover:bg-slate-50">
-              2
-            </button>
-            <button className="px-2.5 py-1 rounded border border-slate-200 bg-white text-slate-600 hover:bg-slate-50">
-              3
-            </button>
-            <span className="px-1 text-slate-400">&hellip;</span>
-            <button className="px-2.5 py-1 rounded border border-slate-200 bg-white text-slate-600 hover:bg-slate-50">
-              14
-            </button>
-            <button className="px-2.5 py-1 rounded border border-slate-200 bg-white text-slate-600 hover:bg-slate-50">
-              Next
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* 7. BOTTOM 3-COLUMN PANELS */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Panel 1: Recent Platform Activity (Live Feed) */}
-        <div className="bg-white rounded-xl border border-slate-200 shadow-xs p-5 flex flex-col justify-between">
-          <div>
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <h4 className="text-xs font-bold text-slate-900 uppercase tracking-wider flex items-center gap-2">
-                <Clock className="w-4 h-4 text-blue-600" />
-                <span>Recent Platform Activity</span>
-              </h4>
-              <span className="text-[10px] font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full">
-                Live Feed
-              </span>
-            </div>
-
-            <div className="mt-4 space-y-3.5 text-xs">
-              <div className="flex items-start space-x-2.5">
-                <span className="w-2 h-2 rounded-full bg-blue-500 mt-1.5 shrink-0" />
-                <div className="flex-1">
-                  <p className="text-slate-800 font-semibold leading-tight">
-                    New client registered: Nexus Omni Logistics
-                  </p>
-                  <p className="text-[11px] text-slate-400 mt-0.5">By Dr. C. A. &bull; 4 minutes ago</p>
-                </div>
-              </div>
-
-              <div className="flex items-start space-x-2.5">
-                <span className="w-2 h-2 rounded-full bg-emerald-500 mt-1.5 shrink-0" />
-                <div className="flex-1">
-                  <p className="text-slate-800 font-semibold leading-tight">
-                    Subscription activated: Biologix Therapeutics
-                  </p>
-                  <p className="text-[11px] text-slate-400 mt-0.5">Enterprise Plus &bull; 4 minutes ago</p>
-                </div>
-              </div>
-
-              <div className="flex items-start space-x-2.5">
-                <span className="w-2 h-2 rounded-full bg-amber-500 mt-1.5 shrink-0" />
-                <div className="flex-1">
-                  <p className="text-slate-800 font-semibold leading-tight">
-                    Subscription expiring: Quantum Retail Ltd
-                  </p>
-                  <p className="text-[11px] text-slate-400 mt-0.5">Renewal invoice queued &bull; 1 hour ago</p>
-                </div>
-              </div>
-
-              <div className="flex items-start space-x-2.5">
-                <span className="w-2 h-2 rounded-full bg-purple-500 mt-1.5 shrink-0" />
-                <div className="flex-1">
-                  <p className="text-slate-800 font-semibold leading-tight">
-                    Admin account created: S. Jenkins
-                  </p>
-                  <p className="text-[11px] text-slate-400 mt-0.5">Helios Fintech Global &bull; 2 hours ago</p>
-                </div>
-              </div>
-
-              <div className="flex items-start space-x-2.5">
-                <span className="w-2 h-2 rounded-full bg-slate-500 mt-1.5 shrink-0" />
-                <div className="flex-1">
-                  <p className="text-slate-800 font-semibold leading-tight">
-                    Role permissions updated: Super Admin
-                  </p>
-                  <p className="text-[11px] text-slate-400 mt-0.5">Security matrix synced &bull; 2 hours ago</p>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div className="mt-4 pt-3 border-t border-slate-100">
-            <Link
-              to="/portal/finding-roots/audit-logs"
-              className="text-xs font-bold text-blue-600 hover:underline flex items-center justify-between"
-            >
-              <span>View All Activity</span>
-              <span>&rarr;</span>
-            </Link>
-          </div>
-        </div>
-
-        {/* Panel 2: Alerts & Notifications (4 Critical) */}
-        <div className="bg-white rounded-xl border border-slate-200 shadow-xs p-5 flex flex-col justify-between">
-          <div>
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <h4 className="text-xs font-bold text-slate-900 uppercase tracking-wider flex items-center gap-2">
-                <ShieldAlert className="w-4 h-4 text-amber-600" />
-                <span>Alerts &amp; Notifications</span>
-              </h4>
-              <span className="text-[10px] font-bold text-rose-600 bg-rose-50 px-2 py-0.5 rounded-full">
-                4 Critical
-              </span>
-            </div>
-
-            <div className="mt-4 space-y-3 text-xs">
-              <div className="p-2.5 rounded-lg bg-amber-50/70 border border-amber-200/80">
-                <p className="font-bold text-amber-900">Subscriptions Expiring Soon</p>
-                <p className="text-[11px] text-amber-700 mt-0.5">
-                  Fintex Fintech &amp; Tentakin renewals before end of cycle.
-                </p>
-              </div>
-
-              <div className="p-2.5 rounded-lg bg-rose-50/70 border border-rose-200/80">
-                <p className="font-bold text-rose-900">Auth Threshold Exceeded</p>
-                <p className="text-[11px] text-rose-700 mt-0.5">
-                  IP 155.188.4.12: failed Super Admin subnet session.
-                </p>
-              </div>
-
-              <div className="p-2.5 rounded-lg bg-emerald-50/70 border border-emerald-200/80">
-                <p className="font-bold text-emerald-900">AP-South-1 Node Latency Resolved</p>
-                <p className="text-[11px] text-emerald-700 mt-0.5">
-                  Vanguard company inventory buffer &lt;2,500 employee seats.
-                </p>
-              </div>
-
-              <div className="p-2.5 rounded-lg bg-blue-50/70 border border-blue-200/80">
-                <p className="font-bold text-blue-900">Pending Administrative Approvals</p>
-                <p className="text-[11px] text-blue-700 mt-0.5">
-                  5 organization tier upgrades awaiting Super Admin review.
-                </p>
-              </div>
-            </div>
-          </div>
-
-          <div className="mt-4 pt-3 border-t border-slate-100">
-            <Link
-              to="/portal/finding-roots/monitoring"
-              className="text-xs font-bold text-blue-600 hover:underline flex items-center justify-between"
-            >
-              <span>View All Alerts</span>
-              <span>&rarr;</span>
-            </Link>
-          </div>
-        </div>
-
-        {/* Panel 3: Platform Usage & Analytics */}
-        <div className="bg-white rounded-xl border border-slate-200 shadow-xs p-5 flex flex-col justify-between">
-          <div>
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <h4 className="text-xs font-bold text-slate-900 uppercase tracking-wider flex items-center gap-2">
-                <TrendingUp className="w-4 h-4 text-emerald-600" />
-                <span>Platform Usage &amp; Analytics</span>
-              </h4>
-              <span className="text-[10px] font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full">
-                Monthly
-              </span>
-            </div>
-
-            <div className="mt-4 space-y-3.5 text-xs">
-              <div>
-                <div className="flex items-center justify-between mb-1">
-                  <span className="text-slate-600 font-medium">Active Client Fleet Ratio</span>
-                  <span className="font-bold text-slate-900">78 / 84 Orgs (92.8%)</span>
-                </div>
-                <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
-                  <div className="h-full bg-emerald-500 rounded-full" style={{ width: '92.8%' }} />
-                </div>
-              </div>
-
-              <div className="pt-2 border-t border-slate-100">
-                <p className="text-[11px] text-slate-500 font-medium mb-1">Plan Tier Distribution</p>
-                <p className="font-bold text-slate-800 text-[11px]">
-                  Enterprise 45% &bull; Premium 40% &bull; Essential 15%
-                </p>
-              </div>
-
-              <div className="pt-2 border-t border-slate-100 space-y-2">
-                <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-                  Active Module Adoption
-                </p>
-
-                <div>
-                  <div className="flex justify-between text-[11px] mb-0.5">
-                    <span className="text-slate-600">Attendance &amp; Leave</span>
-                    <span className="font-bold text-slate-800">90% (76/84)</span>
-                  </div>
-                  <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
-                    <div className="h-full bg-blue-500 rounded-full" style={{ width: '90%' }} />
-                  </div>
-                </div>
-
-                <div>
-                  <div className="flex justify-between text-[11px] mb-0.5">
-                    <span className="text-slate-600">People Management (Core)</span>
-                    <span className="font-bold text-slate-800">94% (79/84)</span>
-                  </div>
-                  <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
-                    <div className="h-full bg-emerald-500 rounded-full" style={{ width: '94%' }} />
-                  </div>
-                </div>
-
-                <div>
-                  <div className="flex justify-between text-[11px] mb-0.5">
-                    <span className="text-slate-600">Progress &amp; OKRs</span>
-                    <span className="font-bold text-slate-800">72% (61/84)</span>
-                  </div>
-                  <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
-                    <div className="h-full bg-purple-500 rounded-full" style={{ width: '72%' }} />
-                  </div>
-                </div>
-
-                <div>
-                  <div className="flex justify-between text-[11px] mb-0.5">
-                    <span className="text-slate-600">Exit &amp; Alumni Network</span>
-                    <span className="font-bold text-slate-800">42% (35/84)</span>
-                  </div>
-                  <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
-                    <div className="h-full bg-amber-500 rounded-full" style={{ width: '42%' }} />
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div className="mt-4 pt-3 border-t border-slate-100">
-            <Link
-              to="/portal/finding-roots/monitoring"
-              className="text-xs font-bold text-blue-600 hover:underline flex items-center justify-between"
-            >
-              <span>View Analytics</span>
-              <span>&rarr;</span>
-            </Link>
-          </div>
+          <span>Showing {filteredClients.length} of {clients.length} client organizations</span>
         </div>
       </div>
 
@@ -917,7 +760,7 @@ export const SuperAdminDashboardPage: React.FC = () => {
             </button>
             <button
               onClick={() => {
-                alert('Plan drafted successfully!');
+                toast.success('Plan drafted successfully!');
                 setIsCreatePlanModalOpen(false);
               }}
               className="px-4 py-2 bg-emerald-600 text-white text-xs font-semibold rounded-lg"
@@ -969,7 +812,7 @@ export const SuperAdminDashboardPage: React.FC = () => {
             </button>
             <button
               onClick={() => {
-                alert('Administrator account created!');
+                toast.success('Administrator account created!');
                 setIsCreateAdminModalOpen(false);
               }}
               className="px-4 py-2 bg-blue-600 text-white text-xs font-semibold rounded-lg"

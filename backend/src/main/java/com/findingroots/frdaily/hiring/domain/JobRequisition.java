@@ -43,3 +43,4 @@ public class JobRequisition {
 
     private Instant updatedAt;
 }
+

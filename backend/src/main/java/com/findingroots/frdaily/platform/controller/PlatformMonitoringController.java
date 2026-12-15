@@ -2,6 +2,8 @@ package com.findingroots.frdaily.platform.controller;
 
 import com.findingroots.frdaily.audit.domain.AuditLog;
 import com.findingroots.frdaily.audit.service.AuditService;
+import com.findingroots.frdaily.auth.domain.User;
+import com.findingroots.frdaily.auth.dto.AuthDtos.UserProfileResponse;
 import com.findingroots.frdaily.auth.repository.UserRepository;
 import com.findingroots.frdaily.common.ApiResponse;
 import com.findingroots.frdaily.platform.domain.ClientOrganization;
@@ -20,8 +22,10 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 @RestController
@@ -71,6 +75,54 @@ public class PlatformMonitoringController {
         } finally {
             TenantContext.setTenantId(current);
         }
+    }
+
+    @GetMapping("/users")
+    @Operation(summary = "Get Platform and Client Users", description = "Retrieves all users across platform and client databases for RBAC monitoring")
+    public ResponseEntity<ApiResponse<List<UserProfileResponse>>> getAllUsers() {
+        String current = TenantContext.getTenantId();
+        Map<String, UserProfileResponse> userMap = new java.util.LinkedHashMap<>();
+        try {
+            // 1. Platform users
+            TenantContext.setTenantId(TenantContext.PLATFORM_TENANT);
+            userRepository.findAll().forEach(u -> {
+                if (u.getEmail() != null) {
+                    userMap.put(u.getEmail().toLowerCase(), mapToProfile(u));
+                }
+            });
+
+            // 2. Client users
+            List<ClientOrganization> clients = clientOrganizationRepository.findAll();
+            for (ClientOrganization client : clients) {
+                if (client.getSlug() != null) {
+                    try {
+                        TenantContext.setTenantId(client.getSlug());
+                        userRepository.findAll().forEach(u -> {
+                            if (u.getEmail() != null) {
+                                userMap.putIfAbsent(u.getEmail().toLowerCase(), mapToProfile(u));
+                            }
+                        });
+                    } catch (Exception ex) {
+                        // ignore tenant read error if database uninitialized
+                    }
+                }
+            }
+            return ResponseEntity.ok(ApiResponse.ok(new ArrayList<>(userMap.values())));
+        } finally {
+            TenantContext.setTenantId(current);
+        }
+    }
+
+    private UserProfileResponse mapToProfile(User u) {
+        return UserProfileResponse.builder()
+                .id(u.getId())
+                .email(u.getEmail())
+                .phone(u.getPhone())
+                .fullName(u.getFullName())
+                .tenantId(u.getTenantId())
+                .employeeId(u.getEmployeeId())
+                .roles(u.getRoles() != null ? u.getRoles() : Set.of())
+                .build();
     }
 
     @GetMapping("/audit-logs")

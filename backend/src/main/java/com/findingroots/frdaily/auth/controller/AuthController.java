@@ -39,6 +39,21 @@ public class AuthController {
         return ResponseEntity.ok(ApiResponse.ok("Login successful", response));
     }
 
+    @PostMapping("/register")
+    @Operation(summary = "Employee Registration", description = "Allows an employee to sign up after RBAC authorization by their client administrator")
+    public ResponseEntity<ApiResponse<AuthResponse>> register(@Valid @RequestBody RegisterRequest request) {
+        AuthResponse response = authService.registerEmployee(request);
+        return ResponseEntity.ok(ApiResponse.ok("Registration successful. Account mapped to company.", response));
+    }
+
+    @PutMapping("/login-access")
+    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('CLIENT_SUPER_ADMIN', 'CLIENT_ADMIN', 'CLIENT_TECH_LOGIN', 'FR_SUPER_ADMIN')")
+    @Operation(summary = "Toggle Login Access", description = "Allows client administrator to grant or revoke login access for an employee")
+    public ResponseEntity<ApiResponse<Boolean>> toggleLoginAccess(@RequestParam String email, @RequestParam boolean enabled) {
+        boolean result = authService.updateLoginAccess(email, enabled);
+        return ResponseEntity.ok(ApiResponse.ok("Login access updated", result));
+    }
+
     @PostMapping("/refresh")
     @Operation(summary = "Refresh Access Token", description = "Exchanges a valid refresh token for a newly issued access token")
     public ResponseEntity<ApiResponse<AuthResponse>> refresh(@Valid @RequestBody RefreshTokenRequest request) {

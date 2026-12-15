@@ -15,3 +15,4 @@ public interface LeaveRequestRepository extends MongoRepository<LeaveRequest, St
 
     List<LeaveRequest> findAllByOrderByCreatedAtDesc();
 }
+

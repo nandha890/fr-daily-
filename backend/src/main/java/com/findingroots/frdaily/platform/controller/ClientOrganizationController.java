@@ -60,6 +60,13 @@ public class ClientOrganizationController {
         return ResponseEntity.ok(ApiResponse.ok("Client status updated", updated));
     }
 
+    @DeleteMapping("/{id}")
+    @Operation(summary = "Delete Client Organization", description = "Deletes a client organization")
+    public ResponseEntity<ApiResponse<Void>> deleteClient(@PathVariable String id) {
+        clientOrganizationService.deleteClient(id);
+        return ResponseEntity.ok(ApiResponse.ok("Client organization deleted successfully", null));
+    }
+
     @PostMapping("/{id}/subscription")
     @Operation(summary = "Assign Subscription Plan", description = "Assigns or changes the client's subscription plan tier")
     public ResponseEntity<ApiResponse<ClientOrganizationResponse>> assignPlan(@PathVariable String id,

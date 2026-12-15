@@ -41,10 +41,7 @@ public class PlatformMaintenanceController {
 
         // 1. Platform DB Stats
         MongoDatabase platformDb = mongoClient.getDatabase(databaseFactory.getPlatformDatabaseName());
-        long platformCollections = 0;
-        for (String ignored : platformDb.listCollectionNames()) {
-            platformCollections++;
-        }
+        long platformCollections = platformDb.listCollectionNames().into(new ArrayList<>()).size();
         statsList.add(DatabaseStorageStats.builder()
                 .databaseName(databaseFactory.getPlatformDatabaseName())
                 .tenantSlug("PLATFORM")
@@ -61,10 +58,7 @@ public class PlatformMaintenanceController {
             for (ClientOrganization client : clients) {
                 String tenantDbName = databaseFactory.resolveDatabaseName(client.getSlug());
                 MongoDatabase tenantDb = mongoClient.getDatabase(tenantDbName);
-                long tenantCols = 0;
-                for (String ignored : tenantDb.listCollectionNames()) {
-                    tenantCols++;
-                }
+                long tenantCols = tenantDb.listCollectionNames().into(new ArrayList<>()).size();
                 statsList.add(DatabaseStorageStats.builder()
                         .databaseName(tenantDbName)
                         .tenantSlug(client.getSlug())

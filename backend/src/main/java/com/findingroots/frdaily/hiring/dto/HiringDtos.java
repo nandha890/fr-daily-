@@ -95,3 +95,4 @@ public class HiringDtos {
         private Instant appliedDate;
     }
 }
+

@@ -37,7 +37,7 @@ export default function EmployeeDirectoryPage() {
     employmentStatus: 'FULL_TIME',
     grade: 'L3',
     location: 'Bangalore HQ',
-    roles: ['ROLE_CLIENT_EMPLOYEE'],
+    roles: ['CLIENT_EMPLOYEE'],
   });
 
   const fetchEmployees = async () => {
@@ -82,7 +82,7 @@ export default function EmployeeDirectoryPage() {
         employmentStatus: 'FULL_TIME',
         grade: 'L3',
         location: 'Bangalore HQ',
-        roles: ['ROLE_CLIENT_EMPLOYEE'],
+        roles: ['CLIENT_EMPLOYEE'],
       });
       await fetchEmployees();
     } catch (err: any) {

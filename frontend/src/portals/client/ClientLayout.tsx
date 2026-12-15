@@ -1,50 +1,104 @@
 import { useState, useEffect } from 'react';
-import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
-import { FindingRootsLogo } from '../../components/common/FindingRootsLogo';
-import { platformApi } from '../../services/api';
+import { Outlet, Link, useLocation, useNavigate, Navigate } from 'react-router-dom';
 import {
-  Users,
-  GitFork,
-  FileCheck2,
-  UserCheck,
-  CalendarCheck,
-  CheckSquare,
+  LayoutDashboard,
   Briefcase,
+  UserCheck,
   TrendingUp,
-  Award,
-  CreditCard,
-  UserX,
-  LogOut,
+  Users,
+  CalendarCheck,
+  ListTodo,
+  GraduationCap,
+  UserMinus,
+  ShieldCheck,
   Building2,
-  ChevronRight,
+  Settings,
+  LogOut,
+  Search,
+  Bell,
   Menu,
-  X,
-  Sparkles
+  X
 } from 'lucide-react';
+import { rbacApi } from '../../services/api';
+import { toast } from '../../components/common/Toast';
+import { normalizeDateFormat, setActiveDateFormat } from '../../utils/dateFormat';
 
 export default function ClientLayout() {
   const location = useLocation();
   const navigate = useNavigate();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [activeModules, setActiveModules] = useState<string[]>([]);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [userDropdownOpen, setUserDropdownOpen] = useState(false);
 
-  const userJson = localStorage.getItem('frdaily_user');
-  const user = userJson ? JSON.parse(userJson) : null;
-  const tenantSlug = localStorage.getItem('frdaily_tenant') || user?.tenantId || 'acme';
+  const [user, setUser] = useState<any>(() => {
+    const userJson = localStorage.getItem('frdaily_user');
+    return userJson ? JSON.parse(userJson) : null;
+  });
 
   useEffect(() => {
-    // Fetch active modules for this tenant's subscription
-    platformApi.getActiveModules(tenantSlug)
+    let active = true;
+    rbacApi
+      .myPermissions()
       .then((res) => {
-        if (res.data.data) {
-          setActiveModules(res.data.data);
+        if (!active) return;
+        const liveUser = res.data?.data;
+        if (liveUser) {
+          if (liveUser.enabled === false) {
+            toast.error('Your login access has been disabled by your administrator.');
+            localStorage.removeItem('frdaily_token');
+            localStorage.removeItem('frdaily_user');
+            localStorage.removeItem('frdaily_tenant');
+            navigate('/auth/login');
+            return;
+          }
+          localStorage.setItem('frdaily_user', JSON.stringify(liveUser));
+          setUser(liveUser);
         }
       })
-      .catch(() => {
-        // Fallback default modules for resilience
-        setActiveModules(['EMPLOYEE_MANAGEMENT', 'ATTENDANCE', 'LEAVE_MANAGEMENT', 'TASK_MANAGEMENT', 'DOCUMENT_MANAGEMENT', 'ONBOARDING']);
-      });
-  }, [tenantSlug]);
+      .catch(() => {});
+    rbacApi
+      .getPreferences()
+      .then((res) => {
+        if (!active) return;
+        if (res.data?.data?.dateFormat) {
+          setActiveDateFormat(normalizeDateFormat(res.data.data.dateFormat));
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [location.pathname, navigate]);
+
+  // Strict permission check: Redirect Client Employees to their self-service workspace
+  if (user?.roles?.includes('CLIENT_EMPLOYEE') || user?.roles?.includes('ROLE_CLIENT_EMPLOYEE')) {
+    return <Navigate to="/portal/employee/overview" replace />;
+  }
+
+  const rawRoles: string[] = Array.isArray(user?.roles) ? user.roles : [];
+  const isReportingManager = rawRoles.includes('CLIENT_RM1') || rawRoles.includes('ROLE_CLIENT_RM1');
+  const isManager = rawRoles.includes('CLIENT_RM2') || rawRoles.includes('ROLE_CLIENT_RM2');
+
+  const formatRoleName = () => {
+    if (rawRoles.includes('CLIENT_SUPER_ADMIN') || rawRoles.includes('ROLE_CLIENT_SUPER_ADMIN')) return 'Client Super Admin';
+    if (isManager) return 'Manager';
+    if (isReportingManager) return 'Reporting Manager';
+    if (rawRoles.includes('CLIENT_HR') || rawRoles.includes('ROLE_CLIENT_HR')) return 'HR Manager';
+    if (rawRoles.includes('CLIENT_ADMIN') || rawRoles.includes('ROLE_CLIENT_ADMIN')) return 'Client Admin';
+    return 'Client Admin';
+  };
+
+  // Use name and role from logged in user or defaults
+  const userName = user?.fullName || 'Nandha Mancha';
+  const userRole = formatRoleName();
+
+  const userInitials =
+    userName
+      .split(' ')
+      .map((n: string) => n[0])
+      .join('')
+      .substring(0, 2)
+      .toUpperCase() || 'NM';
 
   const handleLogout = () => {
     localStorage.removeItem('frdaily_token');
@@ -53,92 +107,119 @@ export default function ClientLayout() {
     navigate('/auth/login');
   };
 
-  // Check module enablement (if activeModules is populated)
-  const isModuleActive = (moduleKey: string) => {
-    if (activeModules.length === 0) return true; // loading or all permitted
-    return activeModules.includes(moduleKey);
-  };
-
-  const navItems = [
+  // Main menu items scoped by role authority (Reporting Manager < Manager < Super Admin)
+  const allMenuItems = [
     {
-      name: 'Employee Directory',
-      path: '/portal/client/employees',
-      icon: Users,
-      module: 'EMPLOYEE_MANAGEMENT',
+      name: 'Overview',
+      path: '/portal/client',
+      exact: true,
+      icon: LayoutDashboard,
+      allowReportingManager: true,
     },
     {
-      name: 'Org Hierarchy',
-      path: '/portal/client/org-structure',
-      icon: GitFork,
-      module: 'EMPLOYEE_MANAGEMENT',
-    },
-    {
-      name: 'Onboarding & Kit',
-      path: '/portal/client/onboarding',
-      icon: UserCheck,
-      module: 'ONBOARDING',
-    },
-    {
-      name: 'Document Verification',
-      path: '/portal/client/documents',
-      icon: FileCheck2,
-      module: 'DOCUMENT_MANAGEMENT',
-    },
-    {
-      name: 'Attendance & Shifts',
-      path: '/portal/client/attendance',
-      icon: CalendarCheck,
-      module: 'ATTENDANCE',
-    },
-    {
-      name: 'Leave Management',
-      path: '/portal/client/leave',
-      icon: CalendarCheck,
-      module: 'LEAVE_MANAGEMENT',
-    },
-    {
-      name: 'Tasks & Priorities',
-      path: '/portal/client/tasks',
-      icon: CheckSquare,
-      module: 'TASK_MANAGEMENT',
-    },
-    {
-      name: 'Hiring & Requisitions',
-      path: '/portal/client/hiring',
+      name: 'Hire',
+      path: '/portal/client/hire',
       icon: Briefcase,
-      module: 'HIRING',
+      allowReportingManager: true,
     },
     {
-      name: 'Performance & OKRs',
+      name: 'Onboard',
+      path: '/portal/client/onboard',
+      icon: UserCheck,
+      allowReportingManager: true,
+    },
+    {
+      name: 'Performance & Appraisal',
       path: '/portal/client/performance',
       icon: TrendingUp,
-      module: 'PERFORMANCE',
+      allowReportingManager: true,
     },
     {
-      name: 'Skill & Acceleration',
-      path: '/portal/client/skills',
-      icon: Award,
-      module: 'SKILL_DEVELOPMENT',
+      name: 'People Management',
+      path: '/portal/client/people',
+      icon: Users,
+      allowReportingManager: true,
     },
     {
-      name: 'Payroll & Payslips',
-      path: '/portal/client/payroll',
-      icon: CreditCard,
-      module: 'PAYROLL',
+      name: 'Attendance & Leave',
+      path: '/portal/client/attendance',
+      icon: CalendarCheck,
+      allowReportingManager: true,
+    },
+    {
+      name: 'Task Management',
+      path: '/portal/client/tasks',
+      icon: ListTodo,
+      allowReportingManager: true,
+    },
+    {
+      name: 'Train & Accelerate',
+      path: '/portal/client/train',
+      icon: GraduationCap,
+      allowReportingManager: true,
     },
     {
       name: 'Exit & Alumni',
-      path: '/portal/client/alumni',
-      icon: UserX,
-      module: 'ALUMNI_TRACKING',
+      path: '/portal/client/exit',
+      icon: UserMinus,
+      allowReportingManager: true,
+    },
+    {
+      name: 'Users & Roles',
+      path: '/portal/client/roles',
+      icon: ShieldCheck,
+      allowReportingManager: false,
     },
   ];
 
+  const menuItems = isReportingManager
+    ? allMenuItems.filter((item) => item.allowReportingManager)
+    : allMenuItems;
+
+  const isNavActive = (path: string, exact: boolean = false) => {
+    if (exact) {
+      return (
+        location.pathname === path ||
+        location.pathname === `${path}/` ||
+        location.pathname === `${path}/overview` ||
+        location.pathname === `${path}/dashboard`
+      );
+    }
+    // Match direct path or alias (e.g. /hire or /hiring, /people or /employees)
+    if (path === '/portal/client/hire') {
+      return location.pathname.startsWith('/portal/client/hire') || location.pathname.startsWith('/portal/client/hiring');
+    }
+    if (path === '/portal/client/onboard') {
+      return location.pathname.startsWith('/portal/client/onboard') || location.pathname.startsWith('/portal/client/onboarding');
+    }
+    if (path === '/portal/client/people') {
+      return location.pathname.startsWith('/portal/client/people') || location.pathname.startsWith('/portal/client/employees');
+    }
+    if (path === '/portal/client/leaves' || path === '/portal/client/leave') {
+      return location.pathname.startsWith('/portal/client/leaves') || location.pathname.startsWith('/portal/client/leave');
+    }
+    if (path === '/portal/client/exit') {
+      return location.pathname.startsWith('/portal/client/exit') || location.pathname.startsWith('/portal/client/alumni');
+    }
+    if (path === '/portal/client/train') {
+      return location.pathname.startsWith('/portal/client/train') || location.pathname.startsWith('/portal/client/training');
+    }
+    return location.pathname.startsWith(path);
+  };
+
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col md:flex-row">
-      {/* Mobile Header */}
+    <div className="min-h-screen bg-[#f8fafc] flex flex-col md:flex-row font-sans antialiased text-slate-800">
+      {/* Mobile Top Header */}
       <div className="md:hidden bg-white border-b border-slate-200 px-4 py-3 flex items-center justify-between">
-        <FindingRootsLogo />
+        <div className="flex items-center space-x-2">
+          <div className="w-7 h-7 rounded-lg bg-emerald-600 flex items-center justify-center text-white">
+            <Building2 className="w-4 h-4 text-white" />
+          </div>
+          <div>
+            <div className="text-xs font-black tracking-tight text-slate-900 leading-tight">FR DAILY</div>
+            <div className="text-[9px] font-medium text-slate-500 leading-tight">Client Portal</div>
+          </div>
+        </div>
         <button
           onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
           className="p-2 rounded-lg text-slate-600 hover:bg-slate-100"
@@ -147,135 +228,172 @@ export default function ClientLayout() {
         </button>
       </div>
 
-      {/* Sidebar Navigation */}
+      {/* Left Sidebar Navigation */}
       <aside
-        className={`fixed inset-y-0 left-0 z-40 w-64 bg-white border-r border-slate-200 flex flex-col transition-transform duration-200 ease-in-out md:static md:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-40 w-60 bg-white border-r border-slate-200 flex flex-col transition-transform duration-200 ease-in-out md:static md:translate-x-0 ${
           mobileMenuOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
-        <div className="p-5 border-b border-slate-100 flex items-center justify-between">
-          <FindingRootsLogo />
-        </div>
-
-        {/* Tenant Organization Context Pill */}
-        <div className="mx-4 mt-4 p-3 bg-gradient-to-r from-emerald-50 to-blue-50 border border-emerald-100/60 rounded-xl">
-          <div className="flex items-center space-x-2 text-xs font-semibold text-emerald-800 uppercase tracking-wider">
-            <Building2 className="w-3.5 h-3.5 text-emerald-600" />
-            <span>Client Workspace</span>
+        {/* Brand Header */}
+        <div className="p-4 border-b border-slate-100 flex items-center space-x-2.5">
+          <div className="w-7 h-7 rounded-lg bg-emerald-600 flex items-center justify-center text-white shadow-xs">
+            <Building2 className="w-4 h-4 text-white" />
           </div>
-          <div className="mt-1 flex items-center justify-between">
-            <span className="text-sm font-bold text-slate-800 capitalize">{tenantSlug} Org</span>
-            <span className="text-[10px] bg-emerald-600 text-white font-medium px-2 py-0.5 rounded-full uppercase">
-              Isolated
-            </span>
+          <div>
+            <div className="text-xs font-black tracking-tight text-slate-900 leading-tight">FR DAILY</div>
+            <div className="text-[10px] font-medium text-slate-500 leading-tight">Client Portal</div>
           </div>
         </div>
 
-        {/* Navigation Links */}
-        <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
-          <div className="px-3 pb-2 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
-            Client Modules
+        {/* Menu Section */}
+        <div className="flex-1 px-3 py-3 overflow-y-auto">
+          <div className="px-3 pb-2 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+            MAIN MENU
           </div>
 
-          {navItems.map((item) => {
-            const active = location.pathname.startsWith(item.path);
-            const enabled = isModuleActive(item.module);
-            const Icon = item.icon;
-
-            if (!enabled) {
+          <div className="space-y-0.5">
+            {menuItems.map((item) => {
+              const active = isNavActive(item.path, item.exact);
+              const Icon = item.icon;
               return (
-                <div
+                <Link
                   key={item.path}
-                  className="flex items-center justify-between px-3 py-2 text-xs font-medium text-slate-300 rounded-lg cursor-not-allowed select-none group"
-                  title="Module not included in current subscription plan"
+                  to={item.path}
+                  onClick={() => setMobileMenuOpen(false)}
+                  className={`flex items-center space-x-3 px-3 py-2 text-xs font-medium rounded-lg transition-colors ${
+                    active
+                      ? 'bg-blue-600 text-white shadow-xs font-semibold'
+                      : 'text-slate-600 hover:bg-slate-100/70 hover:text-slate-900'
+                  }`}
                 >
-                  <div className="flex items-center space-x-3">
-                    <Icon className="w-4 h-4 text-slate-300" />
-                    <span>{item.name}</span>
-                  </div>
-                  <span className="text-[10px] bg-slate-100 text-slate-400 px-1.5 py-0.5 rounded font-mono">
-                    Locked
-                  </span>
-                </div>
-              );
-            }
-
-            return (
-              <Link
-                key={item.path}
-                to={item.path}
-                onClick={() => setMobileMenuOpen(false)}
-                className={`flex items-center justify-between px-3 py-2 text-xs font-semibold rounded-lg transition-colors ${
-                  active
-                    ? 'bg-emerald-50 text-emerald-700 shadow-sm border border-emerald-100'
-                    : 'text-slate-600 hover:bg-slate-100/80 hover:text-slate-900'
-                }`}
-              >
-                <div className="flex items-center space-x-3">
-                  <Icon className={`w-4 h-4 ${active ? 'text-emerald-600' : 'text-slate-400'}`} />
+                  <Icon className={`w-4 h-4 ${active ? 'text-white' : 'text-slate-400'}`} />
                   <span>{item.name}</span>
-                </div>
-                {active && <ChevronRight className="w-3.5 h-3.5 text-emerald-600" />}
-              </Link>
-            );
-          })}
-        </nav>
+                </Link>
+              );
+            })}
+          </div>
+        </div>
 
-        {/* User Card & Logout */}
-        <div className="p-4 border-t border-slate-100 bg-slate-50/50">
-          <div className="flex items-center justify-between mb-3">
-            <div className="flex items-center space-x-2.5 overflow-hidden">
-              <div className="w-8 h-8 rounded-full bg-emerald-600 text-white font-bold flex items-center justify-center text-xs shadow-sm">
-                {user?.fullName?.charAt(0) || 'U'}
-              </div>
-              <div className="truncate">
-                <p className="text-xs font-bold text-slate-800 truncate">{user?.fullName || 'Client User'}</p>
-                <p className="text-[10px] text-slate-500 font-medium truncate">
-                  {user?.roles?.[0]?.replace('ROLE_', '') || 'STAFF'}
-                </p>
-              </div>
-            </div>
-            <button
-              onClick={handleLogout}
-              title="Sign Out"
-              className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
-            >
-              <LogOut className="w-4 h-4" />
-            </button>
-          </div>
-          <div className="flex items-center justify-between text-[11px] text-slate-400 pt-2 border-t border-slate-200/60">
-            <span>FR DAILY Client Suite</span>
-            <span className="flex items-center text-emerald-600 font-medium">
-              <Sparkles className="w-3 h-3 mr-1" /> v1.0
-            </span>
-          </div>
+        {/* Bottom Options: Settings & Logout */}
+        <div className="p-3 border-t border-slate-100 space-y-0.5">
+          <Link
+            to="/portal/client/settings"
+            onClick={() => setMobileMenuOpen(false)}
+            className={`flex items-center space-x-3 px-3 py-2 text-xs font-medium rounded-lg transition-colors ${
+              location.pathname.startsWith('/portal/client/settings')
+                ? 'bg-blue-600 text-white shadow-xs font-semibold'
+                : 'text-slate-600 hover:bg-slate-100/70 hover:text-slate-900'
+            }`}
+          >
+            <Settings className={`w-4 h-4 ${location.pathname.startsWith('/portal/client/settings') ? 'text-white' : 'text-slate-400'}`} />
+            <span>Settings</span>
+          </Link>
+
+          <button
+            onClick={handleLogout}
+            className="w-full flex items-center space-x-3 px-3 py-2 text-xs font-medium rounded-lg text-slate-600 hover:bg-rose-50 hover:text-rose-600 transition-colors"
+          >
+            <LogOut className="w-4 h-4 text-slate-400 group-hover:text-rose-600" />
+            <span>Logout</span>
+          </button>
         </div>
       </aside>
 
       {/* Main Content Area */}
       <main className="flex-1 flex flex-col min-w-0 overflow-y-auto">
-        <header className="bg-white border-b border-slate-200 px-6 py-4 flex items-center justify-between sticky top-0 z-20">
-          <div className="flex items-center space-x-3">
-            <h1 className="text-base font-bold text-slate-800 tracking-tight">
-              {navItems.find((n) => location.pathname.startsWith(n.path))?.name || 'Client Workspace'}
-            </h1>
-            <span className="text-slate-300">|</span>
-            <span className="text-xs text-slate-500 font-medium">
-              Multi-tenant Isolated Workspace ({tenantSlug})
-            </span>
-          </div>
+        {/* Top Header Bar */}
+        <header className="bg-white border-b border-slate-200 px-6 py-3 flex items-center justify-between sticky top-0 z-20 shadow-xs">
+          {/* Search Box */}
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              const q = searchQuery.trim().toLowerCase();
+              if (!q) return;
+              const match = menuItems.find((m) => m.name.toLowerCase().includes(q) || m.path.toLowerCase().includes(q));
+              if (match) {
+                navigate(match.path);
+                setSearchQuery('');
+              } else if (q.includes('leave')) {
+                navigate('/portal/client/attendance?tab=leaves');
+                setSearchQuery('');
+              } else if (q.includes('setting')) {
+                navigate('/portal/client/settings');
+                setSearchQuery('');
+              } else {
+                toast.info(`No module matching "${searchQuery}"`);
+              }
+            }}
+            className="relative w-72 lg:w-80"
+          >
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search modules (e.g. leave, hire, tasks)..."
+              className="w-full pl-9 pr-4 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-700 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-blue-500 focus:bg-white transition-all"
+            />
+          </form>
 
-          <div className="flex items-center space-x-3">
-            <Link
-              to="/portal/employee"
-              className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200 transition-colors"
+          {/* Right Header Controls */}
+          <div className="flex items-center space-x-4">
+            {/* Notification Bell with red badge */}
+            <button
+              type="button"
+              onClick={() => {
+                navigate('/portal/client/attendance?tab=leaves');
+                toast.info('Opened Attendance & Leave alerts');
+              }}
+              title="Notifications"
+              className="relative p-1.5 text-slate-500 hover:text-slate-700 rounded-lg hover:bg-slate-50 transition-colors cursor-pointer"
             >
-              Switch to Self-Service Employee View
-            </Link>
+              <Bell className="w-4 h-4" />
+              <span className="absolute top-1 right-1 w-2 h-2 bg-rose-500 rounded-full ring-2 ring-white"></span>
+            </button>
+
+            {/* User Profile Pill */}
+            <div className="relative">
+              <button
+                onClick={() => setUserDropdownOpen(!userDropdownOpen)}
+                className="flex items-center space-x-2.5 text-left p-1 rounded-lg hover:bg-slate-50 transition-colors"
+              >
+                <div className="w-8 h-8 rounded-full bg-[#0a3d62] text-white font-bold flex items-center justify-center text-xs shadow-xs">
+                  {userInitials}
+                </div>
+                <div className="hidden sm:block">
+                  <p className="text-xs font-bold text-slate-900 leading-tight">{userName}</p>
+                  <p className="text-[10px] text-slate-500 leading-tight capitalize">{userRole}</p>
+                </div>
+              </button>
+
+              {userDropdownOpen && (
+                <div className="absolute right-0 mt-2 w-48 bg-white border border-slate-200 rounded-xl shadow-lg py-1.5 z-50 text-xs">
+                  <div className="px-3 py-2 border-b border-slate-100 sm:hidden">
+                    <p className="font-bold text-slate-800">{userName}</p>
+                    <p className="text-[10px] text-slate-500 capitalize">{userRole}</p>
+                  </div>
+                  <Link
+                    to="/portal/employee"
+                    onClick={() => setUserDropdownOpen(false)}
+                    className="flex items-center space-x-2 px-3 py-2 text-slate-700 hover:bg-slate-50"
+                  >
+                    <span>Employee View</span>
+                  </Link>
+                  <button
+                    onClick={handleLogout}
+                    className="w-full flex items-center space-x-2 px-3 py-2 text-rose-600 hover:bg-rose-50 text-left"
+                  >
+                    <LogOut className="w-3.5 h-3.5" />
+                    <span>Sign Out</span>
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
         </header>
 
-        <div className="p-6">
+        {/* Content Body */}
+        <div className="p-6 flex-1">
           <Outlet />
         </div>
       </main>

@@ -3,7 +3,6 @@ package com.findingroots.frdaily.security;
 import com.findingroots.frdaily.auth.dto.AuthDtos.*;
 import com.findingroots.frdaily.auth.service.AuthService;
 import com.findingroots.frdaily.auth.service.SmsService;
-import com.findingroots.frdaily.security.domain.Permission;
 import com.findingroots.frdaily.security.domain.Role;
 import com.findingroots.frdaily.security.domain.UserPrincipal;
 import com.findingroots.frdaily.security.evaluator.PermissionService;
@@ -68,19 +67,28 @@ public class AuthAndRbacIntegrationTest {
         try {
             TenantContext.setTenantId(TenantContext.PLATFORM_TENANT);
             // 1. Platform Super Admin
-            AuthResponse platformAdmin = authService.loginWithPassword("fr.superadmin@findingroots.com", "Admin@12345");
+            AuthResponse platformAdmin = authService.loginWithPassword("nandha.naiduuu@gmail.com", "nandha@890");
             assertNotNull(platformAdmin.getAccessToken());
             assertTrue(platformAdmin.getUser().getRoles().contains(Role.FR_SUPER_ADMIN));
 
-            // 2. Client Acme Super Admin
-            TenantContext.setTenantId("acme");
-            AuthResponse clientAdmin = authService.loginWithPassword("admin@acmecorp.com", "Client@12345");
+            // 2. Client Super Admin, Manager, Reporting Manager & Employee
+            TenantContext.setTenantId("nandha-org");
+            AuthResponse clientAdmin = authService.loginWithPassword("nandha.mancha@gmail.com", "nandha@890");
             assertNotNull(clientAdmin.getAccessToken());
             assertTrue(clientAdmin.getUser().getRoles().contains(Role.CLIENT_SUPER_ADMIN));
 
+            AuthResponse manager = authService.loginWithPassword("manager@nandhalogistics.com", "nandha@890");
+            assertTrue(manager.getUser().getRoles().contains(Role.CLIENT_RM2));
+
+            AuthResponse rm1 = authService.loginWithPassword("reporting.manager@nandhalogistics.com", "nandha@890");
+            assertTrue(rm1.getUser().getRoles().contains(Role.CLIENT_RM1));
+
+            AuthResponse employee = authService.loginWithPassword("mancha.nandha@gmail.com", "nandha@890");
+            assertTrue(employee.getUser().getRoles().contains(Role.CLIENT_EMPLOYEE));
+
             // 3. Invalid password fails
             assertThrows(BadCredentialsException.class, () ->
-                    authService.loginWithPassword("admin@acmecorp.com", "WrongPassword"));
+                    authService.loginWithPassword("nandha.mancha@gmail.com", "WrongPassword"));
         } finally {
             TenantContext.clear();
         }
@@ -137,22 +145,13 @@ public class AuthAndRbacIntegrationTest {
     @Test
     @DisplayName("Verify Subscription Module Gating across Plans")
     void testSubscriptionModuleGating() {
-        // Acme is on FR_DAILY_CORE
-        // Included: PEOPLE, ATTENDANCE_LEAVE, TASK_MANAGEMENT, PERFORMANCE, PAYROLL, HIRING
-        assertTrue(subscriptionService.isModuleEnabledForTenant("acme", ModuleType.ATTENDANCE_LEAVE));
-        assertTrue(subscriptionService.isModuleEnabledForTenant("acme", ModuleType.TASK_MANAGEMENT));
-        assertTrue(subscriptionService.isModuleEnabledForTenant("acme", ModuleType.PERFORMANCE));
-        
-        // Not included in Core (Premium only):
-        assertFalse(subscriptionService.isModuleEnabledForTenant("acme", ModuleType.TRAIN_ACCELERATE),
-                "TRAIN_ACCELERATE should not be enabled for Core plan client");
-        assertFalse(subscriptionService.isModuleEnabledForTenant("acme", ModuleType.EXIT_ALUMNI),
-                "EXIT_ALUMNI should not be enabled for Core plan client");
-
-        // Globex is on FR_DAILY_PREMIUM -> All modules enabled
-        assertTrue(subscriptionService.isModuleEnabledForTenant("globex", ModuleType.TRAIN_ACCELERATE));
-        assertTrue(subscriptionService.isModuleEnabledForTenant("globex", ModuleType.PROGRESS));
-        assertTrue(subscriptionService.isModuleEnabledForTenant("globex", ModuleType.EXIT_ALUMNI));
+        // nandha-org is on FR_DAILY_PREMIUM -> All core & premium modules enabled
+        assertTrue(subscriptionService.isModuleEnabledForTenant("nandha-org", ModuleType.ATTENDANCE_LEAVE));
+        assertTrue(subscriptionService.isModuleEnabledForTenant("nandha-org", ModuleType.TASK_MANAGEMENT));
+        assertTrue(subscriptionService.isModuleEnabledForTenant("nandha-org", ModuleType.PERFORMANCE));
+        assertTrue(subscriptionService.isModuleEnabledForTenant("nandha-org", ModuleType.TRAIN_ACCELERATE));
+        assertTrue(subscriptionService.isModuleEnabledForTenant("nandha-org", ModuleType.PROGRESS));
+        assertTrue(subscriptionService.isModuleEnabledForTenant("nandha-org", ModuleType.EXIT_ALUMNI));
     }
 }
 

@@ -9,6 +9,7 @@ import {
 import { clientApi } from '../../../services/api';
 import { FindingRootsLogo } from '../../../components/common/FindingRootsLogo';
 import { Modal } from '../../../components/common/Modal';
+import { toast } from '../../../components/common/Toast';
 
 interface JobRequisition {
   id: string;
@@ -41,105 +42,10 @@ export default function HiringPipelinePage() {
   const [isAddCandidateModalOpen, setIsAddCandidateModalOpen] = useState(false);
 
   // Job positions
-  const [jobs, setJobs] = useState<JobRequisition[]>([
-    {
-      id: 'JOB-501',
-      title: 'Senior Full-Stack Engineer',
-      department: 'Engineering',
-      openings: 2,
-      status: 'OPEN',
-      experienceLevel: '4-6 Years',
-      location: 'Bangalore / Hybrid',
-      salaryRange: '₹22L - ₹30L',
-      candidateCount: 4
-    },
-    {
-      id: 'JOB-502',
-      title: 'HR Operations Associate',
-      department: 'People & Culture',
-      openings: 1,
-      status: 'OPEN',
-      experienceLevel: '2-4 Years',
-      location: 'Hyderabad HQ',
-      salaryRange: '₹8L - ₹12L',
-      candidateCount: 2
-    },
-    {
-      id: 'JOB-503',
-      title: 'Lead Product Designer (UI/UX)',
-      department: 'Design',
-      openings: 1,
-      status: 'OPEN',
-      experienceLevel: '5+ Years',
-      location: 'Remote',
-      salaryRange: '₹20L - ₹26L',
-      candidateCount: 3
-    }
-  ]);
+  const [jobs, setJobs] = useState<JobRequisition[]>([]);
 
   // Candidates in pipeline
-  const [candidates, setCandidates] = useState<CandidateItem[]>([
-    {
-      id: 'CAN-101',
-      requisitionId: 'JOB-501',
-      jobTitle: 'Senior Full-Stack Engineer',
-      fullName: 'Priya Sharma',
-      email: 'priya.sharma@example.com',
-      phone: '+919876541010',
-      currentStage: 'INTERVIEW',
-      experienceYears: 5.5,
-      rating: 4.8,
-      notes: 'Cleared initial technical round. Next meeting with VP Eng.'
-    },
-    {
-      id: 'CAN-102',
-      requisitionId: 'JOB-501',
-      jobTitle: 'Senior Full-Stack Engineer',
-      fullName: 'Rahul Verma',
-      email: 'rahul.verma@example.com',
-      phone: '+919876541020',
-      currentStage: 'SCREENING',
-      experienceYears: 4.0,
-      rating: 4.0,
-      notes: 'Resume verified. Portfolio shows clean React projects.'
-    },
-    {
-      id: 'CAN-103',
-      requisitionId: 'JOB-502',
-      jobTitle: 'HR Operations Associate',
-      fullName: 'Ananya Roy',
-      email: 'ananya.roy@example.com',
-      phone: '+919876541030',
-      currentStage: 'OFFER',
-      experienceYears: 3.0,
-      rating: 4.9,
-      notes: 'Offer letter dispatched. Waiting for signature.'
-    },
-    {
-      id: 'CAN-104',
-      requisitionId: 'JOB-503',
-      jobTitle: 'Lead Product Designer',
-      fullName: 'Vikram Joshi',
-      email: 'vikram.j@example.com',
-      phone: '+919876541040',
-      currentStage: 'APPLIED',
-      experienceYears: 6.0,
-      rating: 0.0,
-      notes: 'Applied via job board today.'
-    },
-    {
-      id: 'CAN-105',
-      requisitionId: 'JOB-501',
-      jobTitle: 'Senior Full-Stack Engineer',
-      fullName: 'Karthik Raja',
-      email: 'karthik.raja@example.com',
-      phone: '+919876541050',
-      currentStage: 'HIRED',
-      experienceYears: 5.0,
-      rating: 5.0,
-      notes: 'Offer accepted! Onboarding kit and welcome pack dispatched.'
-    }
-  ]);
+  const [candidates, setCandidates] = useState<CandidateItem[]>([]);
 
   // Forms state
   const [jobTitle, setJobTitle] = useState('');
@@ -196,7 +102,7 @@ export default function HiringPipelinePage() {
     setIsNewJobModalOpen(false);
     setJobTitle('');
     setJobSalary('');
-    alert('New job opening created successfully!');
+    toast.success('New job opening created successfully!');
   };
 
   const handleAddCandidate = async (e: React.FormEvent) => {
@@ -236,7 +142,7 @@ export default function HiringPipelinePage() {
     setCandName('');
     setCandEmail('');
     setCandPhone('');
-    alert('Candidate added to the hiring pipeline!');
+    toast.success('Candidate added to the hiring pipeline!');
   };
 
   const handleAdvanceStage = async (
@@ -436,34 +342,42 @@ export default function HiringPipelinePage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {jobs.map((j) => (
-                <tr key={j.id} className="hover:bg-slate-50/60 transition-colors">
-                  <td className="px-4 py-3">
-                    <p className="font-bold text-slate-900">{j.title}</p>
-                    <span className="text-[10px] text-slate-400 font-mono">{j.id}</span>
-                  </td>
-                  <td className="px-4 py-3 font-medium text-slate-700">
-                    {j.department}
-                  </td>
-                  <td className="px-4 py-3 font-mono font-bold text-slate-800">
-                    {j.openings}
-                  </td>
-                  <td className="px-4 py-3 text-slate-600">
-                    {j.location}
-                  </td>
-                  <td className="px-4 py-3 text-slate-600 font-mono">
-                    {j.salaryRange}
-                  </td>
-                  <td className="px-4 py-3">
-                    <span className="inline-block px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                      {j.status}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3 text-right font-bold text-blue-600 font-mono">
-                    {j.candidateCount} candidates
+              {jobs.length === 0 ? (
+                <tr>
+                  <td colSpan={7} className="px-4 py-8 text-center text-slate-400">
+                    No open job positions found. Click "Post Job Requisition" to create one.
                   </td>
                 </tr>
-              ))}
+              ) : (
+                jobs.map((j) => (
+                  <tr key={j.id} className="hover:bg-slate-50/60 transition-colors">
+                    <td className="px-4 py-3">
+                      <p className="font-bold text-slate-900">{j.title}</p>
+                      <span className="text-[10px] text-slate-400 font-mono">{j.id}</span>
+                    </td>
+                    <td className="px-4 py-3 font-medium text-slate-700">
+                      {j.department}
+                    </td>
+                    <td className="px-4 py-3 font-mono font-bold text-slate-800">
+                      {j.openings}
+                    </td>
+                    <td className="px-4 py-3 text-slate-600">
+                      {j.location}
+                    </td>
+                    <td className="px-4 py-3 text-slate-600 font-mono">
+                      {j.salaryRange}
+                    </td>
+                    <td className="px-4 py-3">
+                      <span className="inline-block px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                        {j.status}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 text-right font-bold text-blue-600 font-mono">
+                      {j.candidateCount} candidates
+                    </td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>

@@ -6,6 +6,10 @@ server:
 spring:
   application:
     name: fr-daily-backend
+  servlet:
+    multipart:
+      max-file-size: 20MB
+      max-request-size: 25MB
   data:
     mongodb:
       uri: ${MONGO_URI:mongodb://localhost:27017}
@@ -15,7 +19,7 @@ spring:
 app:
   jwt:
     secret: ${JWT_SECRET:404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970}
-    access-expiration-ms: ${JWT_ACCESS_EXPIRATION_MS:900000}
+    access-expiration-ms: ${JWT_ACCESS_EXPIRATION_MS:86400000}
     refresh-expiration-ms: ${JWT_REFRESH_EXPIRATION_MS:604800000}
   otp:
     expiry-seconds: ${OTP_EXPIRY_SECONDS:300}

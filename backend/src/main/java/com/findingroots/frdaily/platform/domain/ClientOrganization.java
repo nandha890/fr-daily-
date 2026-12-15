@@ -46,6 +46,24 @@ public class ClientOrganization {
     private String status = "ACTIVE"; // ACTIVE, SUSPENDED
 
     @Builder.Default
+    private boolean geofenceEnabled = true;
+
+    @Builder.Default
+    private String officeLocationName = "Main Logistics HQ (Hyderabad)";
+
+    @Builder.Default
+    private double officeLatitude = 17.3850;
+
+    @Builder.Default
+    private double officeLongitude = 78.4867;
+
+    @Builder.Default
+    private double geofenceRadiusMeters = 500.0;
+
+    @Builder.Default
+    private String dateFormat = "IN"; // IN (DD/MM/YYYY) or US (MM/DD/YYYY)
+
+    @Builder.Default
     private Instant createdAt = Instant.now();
 
     @Builder.Default

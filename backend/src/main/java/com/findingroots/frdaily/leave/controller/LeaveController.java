@@ -3,8 +3,8 @@ package com.findingroots.frdaily.leave.controller;
 import com.findingroots.frdaily.common.ApiResponse;
 import com.findingroots.frdaily.leave.dto.LeaveDtos.*;
 import com.findingroots.frdaily.leave.service.LeaveService;
-import com.findingroots.frdaily.security.domain.Role;
 import com.findingroots.frdaily.security.domain.UserPrincipal;
+import com.findingroots.frdaily.security.service.RoleHierarchyHelper;
 import com.findingroots.frdaily.subscription.annotation.RequiresModule;
 import com.findingroots.frdaily.subscription.domain.ModuleType;
 import io.swagger.v3.oas.annotations.Operation;
@@ -22,10 +22,11 @@ import java.util.List;
 @RequestMapping("/api/v1/tenant/leaves")
 @RequiredArgsConstructor
 @RequiresModule(ModuleType.ATTENDANCE_LEAVE)
-@Tag(name = "Leave Management", description = "Endpoints for employee leave applications, quota balances, and multi-tier manager approvals")
+@Tag(name = "Leave Management", description = "Endpoints for employee leave applications, quota balances, and strict tier approvals")
 public class LeaveController {
 
     private final LeaveService leaveService;
+    private final RoleHierarchyHelper roleHierarchyHelper;
 
     @PostMapping
     @PreAuthorize("@perm.can(authentication, 'ATTENDANCE_LEAVE', 'USE')")
@@ -35,8 +36,32 @@ public class LeaveController {
             @Valid @RequestBody ApplyLeaveRequest request) {
         String empId = principal.getEmployeeId() != null ? principal.getEmployeeId() : principal.getId();
         String name = principal.getFullName() != null ? principal.getFullName() : principal.getUsername();
-        LeaveResponse response = leaveService.applyLeave(empId, name, request);
+        String principalRole = resolveApplyRole(principal);
+        LeaveResponse response = leaveService.applyLeave(empId, name, principalRole, request);
         return ResponseEntity.ok(ApiResponse.ok("Leave application submitted successfully", response));
+    }
+
+    private String resolveApplyRole(UserPrincipal principal) {
+        if (principal == null || principal.getRoles() == null) {
+            return RoleHierarchyHelper.ROLE_EMPLOYEE;
+        }
+        var roles = principal.getRoles();
+        if (roles.contains(com.findingroots.frdaily.security.domain.Role.CLIENT_SUPER_ADMIN)
+                || roles.contains(com.findingroots.frdaily.security.domain.Role.FR_SUPER_ADMIN)) {
+            return RoleHierarchyHelper.ROLE_SUPER_ADMIN;
+        }
+        if (roles.contains(com.findingroots.frdaily.security.domain.Role.CLIENT_RM2)) {
+            return RoleHierarchyHelper.ROLE_MANAGER;
+        }
+        if (roles.contains(com.findingroots.frdaily.security.domain.Role.CLIENT_RM1)) {
+            return RoleHierarchyHelper.ROLE_REPORTING_MANAGER;
+        }
+        if (roles.contains(com.findingroots.frdaily.security.domain.Role.CLIENT_ADMIN)
+                || roles.contains(com.findingroots.frdaily.security.domain.Role.CLIENT_HR)
+                || roles.contains(com.findingroots.frdaily.security.domain.Role.CLIENT_TECH_LOGIN)) {
+            return "CLIENT_STAFF_ADMIN";
+        }
+        return RoleHierarchyHelper.ROLE_EMPLOYEE;
     }
 
     @GetMapping("/my")
@@ -61,27 +86,41 @@ public class LeaveController {
 
     @GetMapping
     @PreAuthorize("@perm.can(authentication, 'ATTENDANCE_LEAVE', 'VIEW')")
-    @Operation(summary = "List Organization Leaves", description = "Retrieves all leave applications across the organization filtered by status")
+    @Operation(summary = "List Organization Leaves", description = "Retrieves leave applications visible to the authenticated role hierarchy")
     public ResponseEntity<ApiResponse<List<LeaveResponse>>> listLeaves(
+            @AuthenticationPrincipal UserPrincipal principal,
             @RequestParam(required = false) String status) {
-        List<LeaveResponse> leaves = leaveService.getAllLeaves(status);
+        String empId = principal.getEmployeeId() != null ? principal.getEmployeeId() : principal.getId();
+        String callerRole = roleHierarchyHelper.resolvePrincipalRole(principal);
+        List<LeaveResponse> leaves = leaveService.getVisibleLeaves(empId, callerRole, status);
         return ResponseEntity.ok(ApiResponse.ok(leaves));
     }
 
     @PatchMapping("/{id}/review")
     @PreAuthorize("@perm.can(authentication, 'ATTENDANCE_LEAVE', 'EDIT')")
-    @Operation(summary = "Review Leave Application", description = "Approve or reject a leave application with notes")
+    @Operation(summary = "Review Leave Application", description = "Approve or reject a leave application strictly within role approval authority")
     public ResponseEntity<ApiResponse<LeaveResponse>> reviewLeave(
             @PathVariable String id,
             @AuthenticationPrincipal UserPrincipal principal,
             @Valid @RequestBody ReviewLeaveRequest request) {
-        String reviewerRole = "CLIENT_EMPLOYEE";
-        if (principal.getRoles() != null && !principal.getRoles().isEmpty()) {
-            Role first = principal.getRoles().iterator().next();
-            reviewerRole = first.name();
-        }
+        String reviewerEmpId = principal.getEmployeeId() != null ? principal.getEmployeeId() : principal.getId();
+        String reviewerRole = roleHierarchyHelper.resolvePrincipalRole(principal);
         String reviewerName = principal.getFullName() != null ? principal.getFullName() : principal.getUsername();
-        LeaveResponse response = leaveService.reviewLeave(id, reviewerRole, reviewerName, request);
+        LeaveResponse response = leaveService.reviewLeave(id, reviewerEmpId, reviewerRole, reviewerName, request);
         return ResponseEntity.ok(ApiResponse.ok("Leave request processed successfully", response));
     }
+
+    @PatchMapping("/{id}/audit")
+    @PreAuthorize("hasAnyRole('CLIENT_RM2', 'CLIENT_SUPER_ADMIN', 'CLIENT_ADMIN')")
+    @Operation(summary = "Audit Reporting Manager Leave Decision", description = "Allows Manager to acknowledge or flag an Employee leave accepted by Reporting Manager")
+    public ResponseEntity<ApiResponse<LeaveResponse>> auditRmDecision(
+            @PathVariable String id,
+            @AuthenticationPrincipal UserPrincipal principal,
+            @Valid @RequestBody AuditRmLeaveRequest request) {
+        String auditorRole = roleHierarchyHelper.resolvePrincipalRole(principal);
+        String auditorName = principal.getFullName() != null ? principal.getFullName() : principal.getUsername();
+        LeaveResponse response = leaveService.auditRmLeaveDecision(id, auditorRole, auditorName, request);
+        return ResponseEntity.ok(ApiResponse.ok("Leave accountability status updated", response));
+    }
 }
+

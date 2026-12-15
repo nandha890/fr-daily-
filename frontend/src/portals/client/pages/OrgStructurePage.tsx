@@ -16,7 +16,9 @@ interface NodeCardProps {
 
 function OrgHierarchyNode({ node, level }: NodeCardProps) {
   const [expanded, setExpanded] = useState(true);
-  const hasSubordinates = node.subordinates && node.subordinates.length > 0;
+  const displayName = (node as any).fullName || node.name || 'Member';
+  const children: OrgNode[] = (node as any).directReports || node.subordinates || [];
+  const hasSubordinates = children.length > 0;
 
   return (
     <div className="flex flex-col items-center">
@@ -26,7 +28,9 @@ function OrgHierarchyNode({ node, level }: NodeCardProps) {
           level === 0
             ? 'border-emerald-300 ring-2 ring-emerald-500/10'
             : level === 1
-            ? 'border-blue-200'
+            ? 'border-blue-300 ring-1 ring-blue-500/10'
+            : level === 2
+            ? 'border-purple-200'
             : 'border-slate-200'
         }`}
       >
@@ -38,13 +42,15 @@ function OrgHierarchyNode({ node, level }: NodeCardProps) {
                   ? 'bg-emerald-600 text-white'
                   : level === 1
                   ? 'bg-blue-600 text-white'
+                  : level === 2
+                  ? 'bg-purple-600 text-white'
                   : 'bg-slate-100 text-slate-700'
               }`}
             >
-              {node.name.charAt(0)}
+              {displayName.charAt(0)}
             </div>
             <div>
-              <h4 className="text-xs font-bold text-slate-900 leading-tight">{node.name}</h4>
+              <h4 className="text-xs font-bold text-slate-900 leading-tight">{displayName}</h4>
               <p className="text-[11px] text-slate-500 font-mono mt-0.5">{node.employeeId}</p>
             </div>
           </div>
@@ -71,7 +77,7 @@ function OrgHierarchyNode({ node, level }: NodeCardProps) {
         {hasSubordinates && (
           <div className="mt-2 text-[10px] text-slate-400 flex items-center">
             <Users className="w-3 h-3 mr-1 text-emerald-600" />
-            <span>{node.subordinates.length} Direct Subordinates</span>
+            <span>{children.length} Direct Reports</span>
           </div>
         )}
       </div>
@@ -85,11 +91,11 @@ function OrgHierarchyNode({ node, level }: NodeCardProps) {
           {/* Children container */}
           <div className="flex items-start justify-center gap-8 relative">
             {/* Horizontal branch line spanning children if multiple */}
-            {node.subordinates.length > 1 && (
+            {children.length > 1 && (
               <div className="absolute top-0 left-32 right-32 h-0.5 bg-slate-300" />
             )}
 
-            {node.subordinates.map((sub) => (
+            {children.map((sub) => (
               <div key={sub.employeeId} className="relative flex flex-col items-center">
                 {/* Vertical line from bus to child */}
                 <div className="w-0.5 h-6 bg-slate-300 -mt-6 mb-0" />

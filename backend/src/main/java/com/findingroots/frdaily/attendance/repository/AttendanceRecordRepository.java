@@ -18,4 +18,7 @@ public interface AttendanceRecordRepository extends MongoRepository<AttendanceRe
     List<AttendanceRecord> findByDate(LocalDate date);
 
     List<AttendanceRecord> findByEmployeeIdOrderByDateDesc(String employeeId);
+
+    List<AttendanceRecord> findAllByOrderByDateDescClockInDesc();
 }
+

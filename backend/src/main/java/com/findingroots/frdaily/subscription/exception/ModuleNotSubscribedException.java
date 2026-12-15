@@ -6,6 +6,8 @@ import lombok.Getter;
 @Getter
 public class ModuleNotSubscribedException extends RuntimeException {
 
+    private static final long serialVersionUID = 1L;
+
     private final ModuleType moduleType;
     private final String requiredPlanTier;
 

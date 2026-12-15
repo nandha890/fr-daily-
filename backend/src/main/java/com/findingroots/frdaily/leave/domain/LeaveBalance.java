@@ -40,3 +40,4 @@ public class LeaveBalance {
     @Builder.Default
     private Double earnedUsed = 0.0;
 }
+

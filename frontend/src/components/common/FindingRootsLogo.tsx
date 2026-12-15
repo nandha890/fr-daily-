@@ -1,54 +1,78 @@
 import React from 'react';
-import { Layers } from 'lucide-react';
 
-interface FindingRootsLogoProps {
-  size?: 'sm' | 'md' | 'lg';
+export interface FindingRootsLogoProps {
+  size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl';
+  variant?: 'dark' | 'white' | 'auto';
   subtitle?: string;
+  showSubtitle?: boolean;
   showTagline?: boolean;
+  className?: string;
+  markOnly?: boolean;
 }
 
 export const FindingRootsLogo: React.FC<FindingRootsLogoProps> = ({
   size = 'md',
+  variant = 'dark',
   subtitle,
-  showTagline = true,
+  showSubtitle = true,
+  className = '',
+  markOnly = false,
 }) => {
-  const iconSizes = {
-    sm: 'h-7 w-7',
-    md: 'h-9 w-9',
-    lg: 'h-12 w-12',
+  // Height definitions for proportional aspect ratio (natural aspect ratio ~2.18:1)
+  const imgSizes = {
+    xs: 'h-6',
+    sm: 'h-8',
+    md: 'h-9 sm:h-10',
+    lg: 'h-11 sm:h-12',
+    xl: 'h-14 sm:h-16',
   };
 
-  const textSizes = {
-    sm: 'text-base',
-    md: 'text-xl',
-    lg: 'text-2xl',
+  const markSizes = {
+    xs: 'h-6 w-6',
+    sm: 'h-8 w-8',
+    md: 'h-10 w-10',
+    lg: 'h-12 w-12',
+    xl: 'h-16 w-16',
   };
+
+  const primaryLogo =
+    markOnly
+      ? '/fr-mark.png'
+      : variant === 'white'
+      ? '/fr-logo-white.png'
+      : '/fr-logo-dark.png';
+
+  const fallbackLogo = '/fr-logo.png';
 
   return (
-    <div className="flex items-center space-x-3 select-none">
-      <div
-        className={`${iconSizes[size]} rounded-xl bg-gradient-to-tr from-emerald-500 via-teal-500 to-blue-600 flex items-center justify-center text-white shadow-md shadow-emerald-500/20 ring-2 ring-emerald-500/10`}
-      >
-        <Layers className={size === 'sm' ? 'h-4 w-4' : size === 'md' ? 'h-5 w-5' : 'h-7 w-7'} />
-      </div>
-      <div className="flex flex-col">
-        <div className="flex items-center space-x-1">
-          <span className={`${textSizes[size]} font-extrabold tracking-tight text-slate-900`}>
-            FR <span className="text-emerald-600">DAILY</span>
-          </span>
-          {subtitle && (
-            <span className="text-xs font-semibold px-2 py-0.5 rounded bg-slate-100 text-slate-600 ml-1.5 border border-slate-200">
-              {subtitle}
-            </span>
-          )}
-        </div>
-        {showTagline && (
-          <span className="text-[10px] uppercase font-bold tracking-widest text-slate-400">
-            By Finding Roots
-          </span>
-        )}
-      </div>
+    <div className={`inline-flex items-center gap-2.5 select-none ${className}`}>
+      {/* Official Finding Roots Brand Logo */}
+      <img
+        src={primaryLogo}
+        alt="Finding Roots"
+        className={`${
+          markOnly ? `${markSizes[size]} object-contain` : `${imgSizes[size]} w-auto object-contain`
+        } shrink-0 transition-opacity hover:opacity-95`}
+        onError={(e) => {
+          const target = e.target as HTMLImageElement;
+          if (!target.src.endsWith(fallbackLogo)) {
+            target.src = fallbackLogo;
+          }
+        }}
+      />
+
+      {/* Optional Context Subtitle Badge */}
+      {subtitle && showSubtitle && (
+        <span
+          className={`shrink-0 text-[9px] font-extrabold tracking-wider px-2 py-0.5 rounded-md uppercase border leading-normal transition-colors ${
+            variant === 'white'
+              ? 'bg-white/15 text-white border-white/25 backdrop-blur-xs'
+              : 'bg-blue-50 text-blue-700 border-blue-200/80 shadow-2xs'
+          }`}
+        >
+          {subtitle}
+        </span>
+      )}
     </div>
   );
 };
-

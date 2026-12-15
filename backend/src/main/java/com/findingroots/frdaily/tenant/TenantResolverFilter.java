@@ -50,9 +50,14 @@ public class TenantResolverFilter extends OncePerRequestFilter {
         String host = request.getHeader("Host");
         if (host != null) {
             String cleanHost = host.split(":")[0];
-            String[] parts = cleanHost.split("\\.");
-            if (parts.length >= 2 && !parts[0].equalsIgnoreCase("www") && !parts[0].equalsIgnoreCase("localhost") && !parts[0].equalsIgnoreCase("api")) {
-                return parts[0];
+            // If it's an IPv4 address (like 127.0.0.1) or localhost, it's not a tenant subdomain
+            if (!cleanHost.matches("^\\d+\\.\\d+\\.\\d+\\.\\d+$") && !cleanHost.equalsIgnoreCase("localhost")) {
+                String[] parts = cleanHost.split("\\.");
+                if (parts.length >= 3 && !parts[0].equalsIgnoreCase("www") && !parts[0].equalsIgnoreCase("api")) {
+                    return parts[0];
+                } else if (parts.length == 2 && parts[1].equalsIgnoreCase("localhost")) {
+                    return parts[0];
+                }
             }
         }
 
