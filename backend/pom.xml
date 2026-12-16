@@ -24,7 +24,7 @@
         <lombok-mapstruct-binding.version>0.2.0</lombok-mapstruct-binding.version>
         <jjwt.version>0.12.6</jjwt.version>
         <springdoc.version>2.6.0</springdoc.version>
-        <flapdoodle.version>4.12.2</flapdoodle.version>
+        <flapdoodle.version>4.18.0</flapdoodle.version>
     </properties>
 
     <dependencies>
