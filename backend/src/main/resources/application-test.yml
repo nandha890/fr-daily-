@@ -12,7 +12,7 @@ de:
   flapdoodle:
     mongodb:
       embedded:
-        version: 8.0.3
+        version: 7.0.14
 
 app:
   jwt:
