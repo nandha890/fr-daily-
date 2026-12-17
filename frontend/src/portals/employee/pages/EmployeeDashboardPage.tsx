@@ -156,7 +156,11 @@ export default function EmployeeDashboardPage() {
       });
   }, [employeeId, employeeName]);
 
+  const getTodayIstDate = () =>
+    new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
+
   const loadTodayAttendance = async () => {
+    const todayStr = getTodayIstDate();
     try {
       const res = await clientApi.getTodayAttendance();
       const b = res.data?.data;
@@ -169,7 +173,7 @@ export default function EmployeeDashboardPage() {
           employeeId: b.employeeId || employeeId,
           employeeName: employeeName,
           department: user?.department || 'Logistics & Supply Chain',
-          date: b.date || new Date().toISOString().split('T')[0],
+          date: b.date || todayStr,
           loginTime: formatInstant(b.clockIn),
           logoutTime: formatInstant(b.clockOut),
           clockInTimestamp: b.clockIn ? new Date(b.clockIn).getTime() : undefined,
@@ -191,10 +195,15 @@ export default function EmployeeDashboardPage() {
         setIsClockedIn(!isDone);
         return;
       }
+
+      // Server responded cleanly with no active punch for today — clear any stale local cache
+      clientEmployeeService.clearAttendanceForEmployeeDate(employeeId, todayStr);
+      setTodayRecord(null);
+      setIsClockedIn(false);
+      return;
     } catch { }
 
     const records = clientEmployeeService.getAttendanceRecords();
-    const todayStr = new Date().toISOString().split('T')[0];
     const rec = records.find(
       (r) =>
         (r.employeeId === employeeId || r.employeeName.toLowerCase().includes(employeeName.toLowerCase())) &&
@@ -294,13 +303,13 @@ export default function EmployeeDashboardPage() {
           serverGeoVerified = data.geofenceVerified ?? undefined;
         }
       } catch (apiErr: any) {
-        if (apiErr?.response) {
-          const msg = apiErr.response.data?.message || 'Clock-in rejected by server.';
-          setGeofenceError(msg);
-          toast.error(msg);
-          setPunchLoading(false);
-          return;
-        }
+        const msg =
+          apiErr?.response?.data?.message ||
+          'Could not reach server to save your clock-in. Please wait a few seconds and try again.';
+        setGeofenceError(msg);
+        toast.error(msg);
+        setPunchLoading(false);
+        return;
       }
 
       const newRecord = clientEmployeeService.recordAttendance({
@@ -308,7 +317,7 @@ export default function EmployeeDashboardPage() {
         employeeId: employeeId,
         employeeName: employeeName,
         department: user?.department || 'Logistics & Supply Chain',
-        date: now.toISOString().split('T')[0],
+        date: getTodayIstDate(),
         loginTime: timeStr,
         logoutTime: null,
         clockInTimestamp: startTs,
@@ -379,13 +388,23 @@ export default function EmployeeDashboardPage() {
           if (data.clockOutLocation) savedOutLocation = data.clockOutLocation;
         }
       } catch (apiErr: any) {
-        if (apiErr?.response) {
-          const msg = apiErr.response.data?.message || 'Clock-out rejected by server.';
-          setGeofenceError(msg);
-          toast.error(msg);
+        const rawMsg = apiErr?.response?.data?.message || '';
+        if (rawMsg.toLowerCase().includes('no clock-in record found')) {
+          clientEmployeeService.clearAttendanceForEmployeeDate(employeeId, getTodayIstDate());
+          setTodayRecord(null);
+          setIsClockedIn(false);
+          const resetMsg = 'Your earlier clock-in was only cached locally. Status reset — please click Start Work (Clock In) again.';
+          setGeofenceError(resetMsg);
+          toast.error(resetMsg);
           setPunchLoading(false);
           return;
         }
+        const msg =
+          rawMsg || 'Could not reach server to save your clock-out. Please try again.';
+        setGeofenceError(msg);
+        toast.error(msg);
+        setPunchLoading(false);
+        return;
       }
 
       const updated = clientEmployeeService.recordAttendance({

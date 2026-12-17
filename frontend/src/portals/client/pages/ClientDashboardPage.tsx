@@ -201,7 +201,7 @@ export const ClientDashboardPage: React.FC = () => {
   // Restore shift session from Backend + MongoDB (and local cache)
   useEffect(() => {
     const empCode = user?.employeeId || 'EMP-ADM-01';
-    const todayStr = new Date().toISOString().split('T')[0];
+    const todayStr = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
 
     clientApi
       .getGeofenceConfig()
@@ -254,7 +254,12 @@ export const ClientDashboardPage: React.FC = () => {
           return;
         }
 
-        // Fallback check in local attendance store for today's date
+        // Server responded cleanly with no active punch today — clear stale local cache
+        clientEmployeeService.clearAttendanceForEmployeeDate(empCode, todayStr);
+        setTodayRecord(null);
+        setIsClockedIn(false);
+      })
+      .catch(() => {
         const localRec = clientEmployeeService
           .getAttendanceRecords()
           .find((r) => r.employeeId === empCode && r.date === todayStr);
@@ -267,8 +272,7 @@ export const ClientDashboardPage: React.FC = () => {
             setElapsedSeconds(Math.max(0, Math.floor((Date.now() - localRec.clockInTimestamp) / 1000)));
           }
         }
-      })
-      .catch(() => {});
+      });
   }, [user?.employeeId]);
 
   // Timer interval while clocked in
@@ -342,16 +346,16 @@ export const ClientDashboardPage: React.FC = () => {
           serverGeoVerified = data.geofenceVerified ?? undefined;
         }
       } catch (apiErr: any) {
-        if (apiErr?.response) {
-          const msg = apiErr.response.data?.message || 'Clock-in rejected by server.';
-          setGeofenceError(msg);
-          toast.error(msg);
-          setPunchLoading(false);
-          return;
-        }
+        const msg =
+          apiErr?.response?.data?.message ||
+          'Could not reach server to save your clock-in. Please try again.';
+        setGeofenceError(msg);
+        toast.error(msg);
+        setPunchLoading(false);
+        return;
       }
 
-      const todayStr = new Date().toISOString().split('T')[0];
+      const todayStr = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
       const rec = clientEmployeeService.recordAttendance({
         id: dbId,
         employeeId: user?.employeeId || 'EMP-ADM-01',
@@ -402,7 +406,7 @@ export const ClientDashboardPage: React.FC = () => {
         return;
       }
 
-      const todayStr = new Date().toISOString().split('T')[0];
+      const todayStr = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
       const now = new Date();
       let timeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
       const startMs = sessionStartTime || todayRecord?.clockInTimestamp || now.getTime();
@@ -434,13 +438,25 @@ export const ClientDashboardPage: React.FC = () => {
           if (data.clockOutLocation) savedOutLoc = data.clockOutLocation;
         }
       } catch (apiErr: any) {
-        if (apiErr?.response) {
-          const msg = apiErr.response.data?.message || 'Clock-out rejected by server.';
-          setGeofenceError(msg);
-          toast.error(msg);
+        const rawMsg = apiErr?.response?.data?.message || '';
+        const empCode = user?.employeeId || 'EMP-ADM-01';
+        if (rawMsg.toLowerCase().includes('no clock-in record found')) {
+          clientEmployeeService.clearAttendanceForEmployeeDate(empCode, todayStr);
+          setTodayRecord(null);
+          setIsClockedIn(false);
+          setSessionStartTime(null);
+          setElapsedSeconds(0);
+          const resetMsg = 'Your earlier clock-in was only cached locally. Status reset — please click Clock In again.';
+          setGeofenceError(resetMsg);
+          toast.error(resetMsg);
           setPunchLoading(false);
           return;
         }
+        const msg = rawMsg || 'Could not reach server to save your clock-out. Please try again.';
+        setGeofenceError(msg);
+        toast.error(msg);
+        setPunchLoading(false);
+        return;
       }
 
       const rec = clientEmployeeService.recordAttendance({

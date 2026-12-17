@@ -830,6 +830,19 @@ class ClientEmployeeService {
     localStorage.setItem(CLIENT_ATTENDANCE_KEY, JSON.stringify(filtered));
   }
 
+  public clearAttendanceForEmployeeDate(employeeId: string, date: string): void {
+    try {
+      const stored = localStorage.getItem(CLIENT_ATTENDANCE_KEY);
+      if (!stored) return;
+      const parsed = JSON.parse(stored);
+      if (!Array.isArray(parsed)) return;
+      const filtered = parsed.filter(
+        (r: ClientAttendanceRecord) => !(r.employeeId === employeeId && r.date === date)
+      );
+      localStorage.setItem(CLIENT_ATTENDANCE_KEY, JSON.stringify(filtered));
+    } catch {}
+  }
+
   public getLeaves(): ClientLeaveRequest[] {
     try {
       const stored = localStorage.getItem(CLIENT_LEAVES_KEY);
