@@ -454,3 +454,111 @@ export const trainingApi = {
     });
   },
 };
+
+// ---------------------------------------------------------------------------
+// HR Operations APIs (Payroll, Employee Relations, Policies & Compliance)
+// ---------------------------------------------------------------------------
+export interface PayrollRecordItem {
+  id: string;
+  employeeId: string;
+  employeeName: string;
+  department: string;
+  designation: string;
+  payPeriod: string;
+  payslipNumber: string;
+  basicSalary: number;
+  allowances: number;
+  deductions: number;
+  netSalary: number;
+  paymentStatus: 'DRAFT' | 'PROCESSED' | 'PAID' | string;
+  paidAt?: string | null;
+  processedBy?: string;
+  notes?: string;
+}
+
+export interface EmployeeRelationCaseItem {
+  id: string;
+  caseCode: string;
+  employeeId: string;
+  employeeName: string;
+  department: string;
+  category: string;
+  title: string;
+  description: string;
+  priority: string;
+  status: string;
+  assignedHrName?: string;
+  resolutionNotes?: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface HrPolicyDocumentItem {
+  id: string;
+  policyCode: string;
+  title: string;
+  category: string;
+  summary: string;
+  details: string;
+  effectiveDate: string;
+  acknowledgedCount: number;
+  totalEmployees: number;
+  complianceStatus: string;
+  updatedBy?: string;
+  updatedAt?: string;
+}
+
+export const hrApi = {
+  listPayroll: () => apiClient.get<ApiResponse<PayrollRecordItem[]>>('/tenant/hr/payroll'),
+  listMyPayroll: () => apiClient.get<ApiResponse<PayrollRecordItem[]>>('/tenant/hr/payroll/my'),
+  generatePayroll: (payPeriod?: string) =>
+    apiClient.post<ApiResponse<PayrollRecordItem[]>>('/tenant/hr/payroll/generate', payPeriod ? { payPeriod } : {}),
+  createPayroll: (data: {
+    employeeId: string;
+    employeeName?: string;
+    department?: string;
+    designation?: string;
+    payPeriod: string;
+    basicSalary: number;
+    allowances: number;
+    deductions: number;
+    paymentStatus?: string;
+    notes?: string;
+  }) => apiClient.post<ApiResponse<PayrollRecordItem>>('/tenant/hr/payroll', data),
+  updatePayrollStatus: (id: string, paymentStatus: string, notes?: string) =>
+    apiClient.patch<ApiResponse<PayrollRecordItem>>(`/tenant/hr/payroll/${id}/status`, { paymentStatus, notes }),
+
+  listRelations: () => apiClient.get<ApiResponse<EmployeeRelationCaseItem[]>>('/tenant/hr/relations'),
+  createRelation: (data: {
+    employeeId: string;
+    employeeName?: string;
+    department?: string;
+    category: string;
+    title: string;
+    description: string;
+    priority: string;
+  }) => apiClient.post<ApiResponse<EmployeeRelationCaseItem>>('/tenant/hr/relations', data),
+  updateRelation: (id: string, data: { status?: string; priority?: string; resolutionNotes?: string }) =>
+    apiClient.patch<ApiResponse<EmployeeRelationCaseItem>>(`/tenant/hr/relations/${id}`, data),
+
+  listPolicies: () => apiClient.get<ApiResponse<HrPolicyDocumentItem[]>>('/tenant/hr/policies'),
+  createPolicy: (data: {
+    title: string;
+    category: string;
+    summary: string;
+    details: string;
+    effectiveDate: string;
+    complianceStatus: string;
+  }) => apiClient.post<ApiResponse<HrPolicyDocumentItem>>('/tenant/hr/policies', data),
+  updatePolicy: (
+    id: string,
+    data: {
+      title?: string;
+      category?: string;
+      summary?: string;
+      details?: string;
+      effectiveDate?: string;
+      complianceStatus?: string;
+    }
+  ) => apiClient.patch<ApiResponse<HrPolicyDocumentItem>>(`/tenant/hr/policies/${id}`, data),
+};

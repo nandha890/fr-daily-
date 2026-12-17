@@ -53,6 +53,9 @@ export default function AttendancePage() {
     rawRoles.includes('ROLE_CLIENT_SUPER_ADMIN') ||
     rawRoles.includes('FR_SUPER_ADMIN') ||
     rawRoles.includes('ROLE_FR_SUPER_ADMIN');
+  const isHr =
+    !isSuperAdmin &&
+    (rawRoles.includes('CLIENT_HR') || rawRoles.includes('ROLE_CLIENT_HR'));
   const isStaffAdmin =
     !isSuperAdmin &&
     (rawRoles.includes('CLIENT_ADMIN') ||
@@ -74,12 +77,14 @@ export default function AttendancePage() {
   const normalizeStaffRoleKey = (roles?: string[], fallbackRole?: string): string => {
     const r = (roles || []).map((x) => String(x).toUpperCase().replace('ROLE_', ''));
     if (r.includes('CLIENT_SUPER_ADMIN') || r.includes('FR_SUPER_ADMIN')) return 'CLIENT_SUPER_ADMIN';
-    if (r.includes('CLIENT_ADMIN') || r.includes('CLIENT_HR') || r.includes('CLIENT_TECH_LOGIN')) return 'CLIENT_RM2';
+    if (r.includes('CLIENT_HR')) return 'CLIENT_HR';
+    if (r.includes('CLIENT_ADMIN') || r.includes('CLIENT_TECH_LOGIN')) return 'CLIENT_RM2';
     if (r.includes('CLIENT_RM2')) return 'CLIENT_RM2';
     if (r.includes('CLIENT_RM1')) return 'CLIENT_RM1';
     if (r.includes('CLIENT_EMPLOYEE')) return 'CLIENT_EMPLOYEE';
     const fb = String(fallbackRole || '').toLowerCase();
     if (fb.includes('super admin') || fb.includes('managing director')) return 'CLIENT_SUPER_ADMIN';
+    if (fb.includes('hr manager') || fb === 'hr') return 'CLIENT_HR';
     if (fb === 'manager' || fb.includes('operations manager')) return 'CLIENT_RM2';
     if (fb.includes('reporting manager')) return 'CLIENT_RM1';
     return 'CLIENT_EMPLOYEE';
@@ -97,7 +102,7 @@ export default function AttendancePage() {
   const canApproveLeaveRequest = (leave: ClientLeaveRequest, staffRolesMap: Record<string, string>) => {
     if (currentEmpId && leave.employeeId === currentEmpId) return false;
     const appRole = leave.applicantRole || staffRolesMap[leave.employeeId] || 'CLIENT_EMPLOYEE';
-    if (isSuperAdmin) return appRole === 'CLIENT_RM2';
+    if (isSuperAdmin) return appRole === 'CLIENT_RM2' || appRole === 'CLIENT_HR';
     if (isManager) return appRole === 'CLIENT_RM1';
     if (isReportingManager) return appRole === 'CLIENT_EMPLOYEE';
     return false;
@@ -489,7 +494,9 @@ export default function AttendancePage() {
     if (!canApproveLeaveRequest(leave, staffRoleMap)) {
       toast.error(
         isSuperAdmin
-          ? 'Client Super Admin can only approve or reject leaves for Managers.'
+          ? 'Client Super Admin can only approve or reject leaves for Managers and HR.'
+          : isHr
+          ? 'HR Manager tracks all leaves, while leave approval follows Manager -> Super Admin hierarchy.'
           : isManager
           ? 'Managers can only approve or reject leaves for Reporting Managers.'
           : 'Reporting Managers can only approve or reject leaves for Employees.'

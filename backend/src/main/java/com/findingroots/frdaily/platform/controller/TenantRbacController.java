@@ -197,6 +197,8 @@ public class TenantRbacController {
                 long nextNum = Math.max(userRepository.count(), employeeRepository.count()) + 1;
                 if (mappedRole == Role.CLIENT_RM2) {
                     empCode = String.format("EMP-MGR-%02d", nextNum);
+                } else if (mappedRole == Role.CLIENT_HR) {
+                    empCode = String.format("EMP-HR-%02d", nextNum);
                 } else if (mappedRole == Role.CLIENT_RM1) {
                     empCode = String.format("EMP-RM-%02d", nextNum);
                 } else {
@@ -633,6 +635,9 @@ public class TenantRbacController {
         }
         if (role == Role.CLIENT_RM2 || role == Role.CLIENT_ADMIN) {
             return Set.of("ATTENDANCE", "LEAVES", "TASKS", "ONBOARDING", "TRAINING", "PROFILE", "PEOPLE_MANAGEMENT", "RBAC_MANAGEMENT");
+        }
+        if (role == Role.CLIENT_HR) {
+            return Set.of("HIRING", "ONBOARDING", "ATTENDANCE", "LEAVES", "PAYROLL", "RELATIONS", "PERFORMANCE", "TRAINING", "POLICIES", "EXIT_ALUMNI", "PEOPLE_MANAGEMENT", "PROFILE");
         }
         if (role == Role.CLIENT_RM1) {
             return Set.of("ATTENDANCE", "LEAVES", "TASKS", "ONBOARDING", "TRAINING", "PROFILE", "HIRING", "EXIT_ALUMNI");

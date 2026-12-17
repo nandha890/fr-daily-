@@ -21,6 +21,7 @@ public class RoleHierarchyHelper {
     public static final String ROLE_SUPER_ADMIN = "CLIENT_SUPER_ADMIN";
     public static final String ROLE_MANAGER = "CLIENT_RM2";
     public static final String ROLE_REPORTING_MANAGER = "CLIENT_RM1";
+    public static final String ROLE_HR = "CLIENT_HR";
     public static final String ROLE_EMPLOYEE = "CLIENT_EMPLOYEE";
 
     private final EmployeeRepository employeeRepository;
@@ -52,6 +53,9 @@ public class RoleHierarchyHelper {
         if (roles.contains(Role.CLIENT_RM2)) {
             return ROLE_MANAGER;
         }
+        if (roles.contains(Role.CLIENT_HR)) {
+            return ROLE_HR;
+        }
         if (roles.contains(Role.CLIENT_RM1)) {
             return ROLE_REPORTING_MANAGER;
         }
@@ -68,6 +72,9 @@ public class RoleHierarchyHelper {
         }
         if ("CLIENT_RM2".equals(r)) {
             return ROLE_MANAGER;
+        }
+        if ("CLIENT_HR".equals(r)) {
+            return ROLE_HR;
         }
         if ("CLIENT_RM1".equals(r)) {
             return ROLE_REPORTING_MANAGER;
@@ -96,7 +103,7 @@ public class RoleHierarchyHelper {
         String applicant = normalizeRoleName(applicantRole);
 
         return switch (caller) {
-            case ROLE_SUPER_ADMIN -> ROLE_MANAGER.equals(applicant);
+            case ROLE_SUPER_ADMIN -> ROLE_MANAGER.equals(applicant) || ROLE_HR.equals(applicant);
             case ROLE_MANAGER -> ROLE_REPORTING_MANAGER.equals(applicant);
             case ROLE_REPORTING_MANAGER -> ROLE_EMPLOYEE.equals(applicant);
             default -> false;
@@ -111,7 +118,7 @@ public class RoleHierarchyHelper {
         String target = normalizeRoleName(targetRole);
 
         return switch (caller) {
-            case ROLE_SUPER_ADMIN -> true;
+            case ROLE_SUPER_ADMIN, ROLE_HR -> true;
             case ROLE_MANAGER -> ROLE_REPORTING_MANAGER.equals(target) || ROLE_EMPLOYEE.equals(target);
             case ROLE_REPORTING_MANAGER -> ROLE_EMPLOYEE.equals(target);
             default -> false;

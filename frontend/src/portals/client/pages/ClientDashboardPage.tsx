@@ -15,7 +15,15 @@ import {
   Play,
   Square,
   MapPin,
-  RefreshCw
+  RefreshCw,
+  Briefcase,
+  CalendarCheck,
+  Wallet,
+  MessageSquareWarning,
+  TrendingUp,
+  GraduationCap,
+  FileText,
+  UserMinus
 } from 'lucide-react';
 import { Modal } from '../../../components/common/Modal';
 import { toast } from '../../../components/common/Toast';
@@ -131,12 +139,15 @@ export const ClientDashboardPage: React.FC = () => {
   const isSuperAdmin = rawRoles.includes('CLIENT_SUPER_ADMIN') || rawRoles.includes('ROLE_CLIENT_SUPER_ADMIN');
   const isManager = rawRoles.includes('CLIENT_RM2') || rawRoles.includes('ROLE_CLIENT_RM2');
   const isReportingManager = rawRoles.includes('CLIENT_RM1') || rawRoles.includes('ROLE_CLIENT_RM1');
+  const isHr = !isManager && !isReportingManager && (rawRoles.includes('CLIENT_HR') || rawRoles.includes('ROLE_CLIENT_HR'));
   const userRole = isSuperAdmin
     ? 'Client Super Admin'
     : isManager
     ? 'Manager'
     : isReportingManager
     ? 'Reporting Manager'
+    : isHr
+    ? 'HR Manager'
     : rawRoles[0]?.replace('ROLE_', '').replace('CLIENT_', '').replace('_', ' ') || 'Client Admin';
 
   const reportingHierarchySummary = isSuperAdmin
@@ -145,6 +156,8 @@ export const ClientDashboardPage: React.FC = () => {
     ? `Reports to: ${user?.reportingManagerName || 'Nandha Mancha'} (Client Super Admin) • Supervises Reporting Managers & Employees (Final Leave & Team Authority).`
     : isReportingManager
     ? `Reports to: ${user?.reportingManagerName || 'Vikram Rao'} (Manager) • Direct Supervisor for Employees (Level-1 Leave Approval & Daily Tasks).`
+    : isHr
+    ? `Reports to: ${user?.reportingManagerName || 'Nandha Mancha'} (Client Super Admin) • Full Access to All 9 HR Operations Modules.`
     : 'Organization Management Workspace';
 
   // Live real-time clock
@@ -824,6 +837,118 @@ export const ClientDashboardPage: React.FC = () => {
           </div>
         </div>
       </div>
+
+      {/* HR Manager Quick Workspace (All 9 Modules Connected) */}
+      {isHr && (
+        <div className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs p-5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+            <div>
+              <span className="text-[10px] font-extrabold uppercase tracking-wider text-blue-600">
+                HR Daily Workspace
+              </span>
+              <h2 className="text-base font-bold text-slate-900">Your 9 Connected HR Modules</h2>
+              <p className="text-xs text-slate-500">
+                Click any card below to manage hiring, joining papers, attendance, salaries, complaints, appraisals, training, rules, or staff exits.
+              </p>
+            </div>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {[
+              {
+                num: '1',
+                title: 'Recruitment & Hiring',
+                desc: 'Post jobs, check interviews, and hire new staff',
+                to: '/portal/client/hire',
+                icon: Briefcase,
+                badge: 'bg-blue-50 text-blue-600',
+              },
+              {
+                num: '2',
+                title: 'Employee Onboarding',
+                desc: 'Joining checklists, welcome setup, and ID verification',
+                to: '/portal/client/onboard',
+                icon: UserCheck,
+                badge: 'bg-emerald-50 text-emerald-600',
+              },
+              {
+                num: '3',
+                title: 'Attendance & Leave',
+                desc: 'Track daily work hours, shifts, and staff leaves',
+                to: '/portal/client/attendance',
+                icon: CalendarCheck,
+                badge: 'bg-indigo-50 text-indigo-600',
+              },
+              {
+                num: '4',
+                title: 'Payroll Management',
+                desc: 'Prepare monthly salaries, deductions, and payslips',
+                to: '/portal/client/payroll',
+                icon: Wallet,
+                badge: 'bg-teal-50 text-teal-600',
+              },
+              {
+                num: '5',
+                title: 'Employee Relations',
+                desc: 'Handle employee issues, complaints, and team conflicts',
+                to: '/portal/client/relations',
+                icon: MessageSquareWarning,
+                badge: 'bg-amber-50 text-amber-600',
+              },
+              {
+                num: '6',
+                title: 'Performance Management',
+                desc: 'Review scores, annual appraisals, and promotions',
+                to: '/portal/client/performance',
+                icon: TrendingUp,
+                badge: 'bg-purple-50 text-purple-600',
+              },
+              {
+                num: '7',
+                title: 'Training & Development',
+                desc: 'Organize staff learning courses, guides, and skills',
+                to: '/portal/client/train',
+                icon: GraduationCap,
+                badge: 'bg-sky-50 text-sky-600',
+              },
+              {
+                num: '8',
+                title: 'HR Policies & Compliance',
+                desc: 'Keep company rules and labour law documents up to date',
+                to: '/portal/client/policies',
+                icon: FileText,
+                badge: 'bg-slate-100 text-slate-700',
+              },
+              {
+                num: '9',
+                title: 'Exit Management',
+                desc: 'Handle resignations, notice periods, and final settlement',
+                to: '/portal/client/exit',
+                icon: UserMinus,
+                badge: 'bg-rose-50 text-rose-600',
+              },
+            ].map((mod) => {
+              const Icon = mod.icon;
+              return (
+                <Link
+                  key={mod.to}
+                  to={mod.to}
+                  className="flex items-start space-x-3 p-3.5 rounded-xl border border-slate-200/80 hover:border-blue-300 hover:bg-blue-50/30 transition-all group"
+                >
+                  <div className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${mod.badge}`}>
+                    <Icon className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold text-slate-900 group-hover:text-blue-700 transition-colors">
+                      {mod.num}. {mod.title}
+                    </div>
+                    <p className="text-[11px] text-slate-500 mt-0.5 leading-snug">{mod.desc}</p>
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {/* =========================================================================
           2. TOP 4 METRIC CARDS

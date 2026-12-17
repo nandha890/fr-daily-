@@ -17,7 +17,10 @@ import {
   Search,
   Bell,
   Menu,
-  X
+  X,
+  Wallet,
+  MessageSquareWarning,
+  FileText
 } from 'lucide-react';
 import { rbacApi } from '../../services/api';
 import { toast } from '../../components/common/Toast';
@@ -78,12 +81,13 @@ export default function ClientLayout() {
   const rawRoles: string[] = Array.isArray(user?.roles) ? user.roles : [];
   const isReportingManager = rawRoles.includes('CLIENT_RM1') || rawRoles.includes('ROLE_CLIENT_RM1');
   const isManager = rawRoles.includes('CLIENT_RM2') || rawRoles.includes('ROLE_CLIENT_RM2');
+  const isHr = !isManager && !isReportingManager && (rawRoles.includes('CLIENT_HR') || rawRoles.includes('ROLE_CLIENT_HR'));
 
   const formatRoleName = () => {
     if (rawRoles.includes('CLIENT_SUPER_ADMIN') || rawRoles.includes('ROLE_CLIENT_SUPER_ADMIN')) return 'Client Super Admin';
     if (isManager) return 'Manager';
     if (isReportingManager) return 'Reporting Manager';
-    if (rawRoles.includes('CLIENT_HR') || rawRoles.includes('ROLE_CLIENT_HR')) return 'HR Manager';
+    if (isHr) return 'HR Manager';
     if (rawRoles.includes('CLIENT_ADMIN') || rawRoles.includes('ROLE_CLIENT_ADMIN')) return 'Client Admin';
     return 'Client Admin';
   };
@@ -107,7 +111,7 @@ export default function ClientLayout() {
     navigate('/auth/login');
   };
 
-  // Main menu items scoped by role authority (Reporting Manager < Manager < Super Admin)
+  // Main menu items scoped by role authority (Reporting Manager < HR / Manager < Super Admin)
   const allMenuItems = [
     {
       name: 'Overview',
@@ -115,65 +119,98 @@ export default function ClientLayout() {
       exact: true,
       icon: LayoutDashboard,
       allowReportingManager: true,
+      allowHr: true,
     },
     {
       name: 'Hire',
       path: '/portal/client/hire',
       icon: Briefcase,
       allowReportingManager: true,
+      allowHr: true,
     },
     {
       name: 'Onboard',
       path: '/portal/client/onboard',
       icon: UserCheck,
       allowReportingManager: true,
-    },
-    {
-      name: 'Performance & Appraisal',
-      path: '/portal/client/performance',
-      icon: TrendingUp,
-      allowReportingManager: true,
+      allowHr: true,
     },
     {
       name: 'People Management',
       path: '/portal/client/people',
       icon: Users,
       allowReportingManager: true,
+      allowHr: true,
     },
     {
       name: 'Attendance & Leave',
       path: '/portal/client/attendance',
       icon: CalendarCheck,
       allowReportingManager: true,
+      allowHr: true,
     },
     {
-      name: 'Task Management',
-      path: '/portal/client/tasks',
-      icon: ListTodo,
+      name: 'Payroll',
+      path: '/portal/client/payroll',
+      icon: Wallet,
+      allowReportingManager: false,
+      allowHr: true,
+    },
+    {
+      name: 'Employee Relations',
+      path: '/portal/client/relations',
+      icon: MessageSquareWarning,
+      allowReportingManager: false,
+      allowHr: true,
+    },
+    {
+      name: 'Performance & Appraisal',
+      path: '/portal/client/performance',
+      icon: TrendingUp,
       allowReportingManager: true,
+      allowHr: true,
     },
     {
       name: 'Train & Accelerate',
       path: '/portal/client/train',
       icon: GraduationCap,
       allowReportingManager: true,
+      allowHr: true,
+    },
+    {
+      name: 'HR Policies',
+      path: '/portal/client/policies',
+      icon: FileText,
+      allowReportingManager: false,
+      allowHr: true,
+    },
+    {
+      name: 'Task Management',
+      path: '/portal/client/tasks',
+      icon: ListTodo,
+      allowReportingManager: true,
+      allowHr: false,
     },
     {
       name: 'Exit & Alumni',
       path: '/portal/client/exit',
       icon: UserMinus,
       allowReportingManager: true,
+      allowHr: true,
     },
     {
       name: 'Users & Roles',
       path: '/portal/client/roles',
       icon: ShieldCheck,
       allowReportingManager: false,
+      allowHr: false,
     },
   ];
 
   const menuItems = isReportingManager
     ? allMenuItems.filter((item) => item.allowReportingManager)
+    : isHr
+    ? allMenuItems.filter((item) => item.allowHr)
     : allMenuItems;
 
   const isNavActive = (path: string, exact: boolean = false) => {
@@ -315,6 +352,18 @@ export default function ClientLayout() {
                 setSearchQuery('');
               } else if (q.includes('leave')) {
                 navigate('/portal/client/attendance?tab=leaves');
+                setSearchQuery('');
+              } else if (q.includes('salary') || q.includes('payslip') || q.includes('payroll')) {
+                navigate('/portal/client/payroll');
+                setSearchQuery('');
+              } else if (q.includes('complaint') || q.includes('relation') || q.includes('conflict')) {
+                navigate('/portal/client/relations');
+                setSearchQuery('');
+              } else if (q.includes('polic') || q.includes('rule') || q.includes('compliance')) {
+                navigate('/portal/client/policies');
+                setSearchQuery('');
+              } else if (q.includes('doc') || q.includes('kyc')) {
+                navigate('/portal/client/documents');
                 setSearchQuery('');
               } else if (q.includes('setting')) {
                 navigate('/portal/client/settings');

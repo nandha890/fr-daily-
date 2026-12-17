@@ -216,11 +216,15 @@ public class PlatformDataSeeder implements CommandLineRunner {
         Set<String> defaultMgrPerms = new HashSet<>(Set.of(
                 "ATTENDANCE", "LEAVES", "TASKS", "ONBOARDING", "TRAINING", "PROFILE", "PEOPLE_MANAGEMENT", "RBAC_MANAGEMENT"
         ));
+        Set<String> defaultHrPerms = new HashSet<>(Set.of(
+                "HIRING", "ONBOARDING", "ATTENDANCE", "LEAVES", "PAYROLL", "RELATIONS",
+                "PERFORMANCE", "TRAINING", "POLICIES", "EXIT_ALUMNI", "PEOPLE_MANAGEMENT", "PROFILE"
+        ));
         Set<String> defaultAdmPerms = new HashSet<>(Set.of(
                 "ALL_ADMIN_MODULES", "RBAC_MANAGEMENT", "PEOPLE_MANAGEMENT", "ATTENDANCE", "LEAVES", "TASKS"
         ));
 
-        // Upsert all 4 tier hierarchy logins in PLATFORM db first
+        // Upsert all tier hierarchy logins in PLATFORM db first
         upsertUser(TenantContext.PLATFORM_TENANT, "nandha.mancha@gmail.com", "+919876543211",
                 "Nandha Mancha", "nandha-org", "EMP-ADM-01", "Executive Management", "Managing Director & Client Admin",
                 null, null, Role.CLIENT_SUPER_ADMIN, defaultAdmPerms);
@@ -228,6 +232,10 @@ public class PlatformDataSeeder implements CommandLineRunner {
         upsertUser(TenantContext.PLATFORM_TENANT, "manager@nandhalogistics.com", "+919848011111",
                 "Vikram Rao", "nandha-org", "EMP-MGR-01", "Operations Management", "Manager",
                 "EMP-ADM-01", "Nandha Mancha", Role.CLIENT_RM2, defaultMgrPerms);
+
+        upsertUser(TenantContext.PLATFORM_TENANT, "hr@nandhalogistics.com", "+919848033333",
+                "Priya Nair", "nandha-org", "EMP-HR-01", "Human Resources", "HR Manager",
+                "EMP-ADM-01", "Nandha Mancha", Role.CLIENT_HR, defaultHrPerms);
 
         upsertUser(TenantContext.PLATFORM_TENANT, "reporting.manager@nandhalogistics.com", "+919848022222",
                 "Suresh Kumar", "nandha-org", "EMP-RM-01", "Logistics & Supply Chain", "Reporting Manager",
@@ -249,6 +257,10 @@ public class PlatformDataSeeder implements CommandLineRunner {
                     "Vikram Rao", "nandha-org", "EMP-MGR-01", "Operations Management", "Manager",
                     "EMP-ADM-01", "Nandha Mancha", Role.CLIENT_RM2, defaultMgrPerms);
 
+            upsertUser("nandha-org", "hr@nandhalogistics.com", "+919848033333",
+                    "Priya Nair", "nandha-org", "EMP-HR-01", "Human Resources", "HR Manager",
+                    "EMP-ADM-01", "Nandha Mancha", Role.CLIENT_HR, defaultHrPerms);
+
             upsertUser("nandha-org", "reporting.manager@nandhalogistics.com", "+919848022222",
                     "Suresh Kumar", "nandha-org", "EMP-RM-01", "Logistics & Supply Chain", "Reporting Manager",
                     "EMP-MGR-01", "Vikram Rao", Role.CLIENT_RM1, defaultRm1Perms);
@@ -264,6 +276,10 @@ public class PlatformDataSeeder implements CommandLineRunner {
             upsertDirectoryEmployee("EMP-MGR-01", "Vikram", "Rao", "manager@nandhalogistics.com", "+919848011111",
                     "Operations Management", "Manager", "EMP-ADM-01", null,
                     Role.CLIENT_RM2, LocalDate.of(2025, 12, 1), 1200000);
+
+            upsertDirectoryEmployee("EMP-HR-01", "Priya", "Nair", "hr@nandhalogistics.com", "+919848033333",
+                    "Human Resources", "HR Manager", "EMP-ADM-01", null,
+                    Role.CLIENT_HR, LocalDate.of(2025, 12, 5), 950000);
 
             upsertDirectoryEmployee("EMP-RM-01", "Suresh", "Kumar", "reporting.manager@nandhalogistics.com", "+919848022222",
                     "Logistics & Supply Chain", "Reporting Manager", "EMP-MGR-01", "EMP-ADM-01",

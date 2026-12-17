@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import { clientApi, OnboardingChecklist } from '../../../services/api';
 import { Modal } from '../../../components/common/Modal';
 import { toast } from '../../../components/common/Toast';
@@ -440,6 +441,14 @@ export default function OnboardingPage() {
           >
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin text-emerald-600' : ''}`} />
           </button>
+
+          <Link
+            to="/portal/client/documents"
+            className="inline-flex items-center space-x-2 px-3.5 py-2.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-bold rounded-xl shadow-2xs transition-all"
+          >
+            <UserCheck className="w-4 h-4 text-blue-600" />
+            <span>Joining Papers &amp; KYC</span>
+          </Link>
 
           <button
             onClick={handleOpenAddModal}

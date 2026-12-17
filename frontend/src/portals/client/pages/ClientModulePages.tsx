@@ -89,6 +89,7 @@ export function PerformancePage() {
   const [selectedReview, setSelectedReview] = useState<any | null>(null);
   const [editScore, setEditScore] = useState<string>('4.5');
   const [editStatus, setEditStatus] = useState<string>('Completed');
+  const [editPromotion, setEditPromotion] = useState<string>('Keep Same Role');
   const [editFeedback, setEditFeedback] = useState<string>('');
 
   // Start Appraisal Cycle Modal
@@ -114,6 +115,7 @@ export function PerformancePage() {
       const curUser = userJson ? JSON.parse(userJson) : null;
       const curRoles: string[] = Array.isArray(curUser?.roles) ? curUser.roles : [];
       const curIsSuper = curRoles.some((r) => r.includes('SUPER_ADMIN') || r.includes('CLIENT_ADMIN'));
+      const curIsHr = !curIsSuper && curRoles.some((r) => r.includes('CLIENT_HR'));
       const curIsMgr = !curIsSuper && curRoles.some((r) => r.includes('CLIENT_RM2'));
       const curIsRm = !curIsSuper && !curIsMgr && curRoles.some((r) => r.includes('CLIENT_RM1'));
 
@@ -123,7 +125,7 @@ export function PerformancePage() {
           const isSup = rList.some((r) => r.includes('SUPER_ADMIN') || r.includes('CLIENT_ADMIN'));
           const isMgr = rList.some((r) => r.includes('CLIENT_RM2'));
           const isRm = rList.some((r) => r.includes('CLIENT_RM1'));
-          if (curIsSuper) return true;
+          if (curIsSuper || curIsHr) return true;
           if (curIsMgr) return !isSup && (e.employeeId === curUser?.employeeId || isRm || (!isMgr && !isSup));
           if (curIsRm) return !isSup && !isMgr && !isRm;
           return e.employeeId === curUser?.employeeId;
@@ -139,6 +141,8 @@ export function PerformancePage() {
           ? 'Manager'
           : rawRole.includes('RM1')
           ? 'Reporting Manager'
+          : rawRole.includes('CLIENT_HR')
+          ? 'HR Manager'
           : rawRole.includes('SUPER_ADMIN')
           ? 'Super Admin'
           : 'Employee';
@@ -198,7 +202,8 @@ export function PerformancePage() {
     const numericPart = review.score.split('/')[0].trim();
     setEditScore(numericPart || '4.5');
     setEditStatus(review.status === 'Pending Review' ? 'Completed' : review.status);
-    setEditFeedback('');
+    setEditPromotion(review.promotionStatus || 'Keep Same Role');
+    setEditFeedback(review.feedback || '');
   };
 
   return (
@@ -326,6 +331,11 @@ export function PerformancePage() {
                     >
                       {r.status}
                     </span>
+                    {r.promotionStatus && r.promotionStatus !== 'Keep Same Role' && (
+                      <span className="block mt-1 text-[10px] font-bold text-blue-700">
+                        {r.promotionStatus}
+                      </span>
+                    )}
                   </td>
                   <td className="py-3.5 px-5 text-right">
                     <button
@@ -465,6 +475,20 @@ export function PerformancePage() {
             </div>
 
             <div className="space-y-1">
+              <label className="block font-bold text-slate-700">Promotion &amp; Appraisal Decision</label>
+              <select
+                value={editPromotion}
+                onChange={(e) => setEditPromotion(e.target.value)}
+                className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs font-semibold text-slate-800"
+              >
+                <option value="Keep Same Role">Keep Same Role</option>
+                <option value="Recommended for Promotion">Recommended for Promotion</option>
+                <option value="Salary Raise Approved">Salary Raise Approved</option>
+                <option value="Needs Coaching Plan">Needs Coaching Plan</option>
+              </select>
+            </div>
+
+            <div className="space-y-1">
               <label className="block font-bold text-slate-700">Evaluation Notes &amp; Feedback</label>
               <textarea
                 rows={2}
@@ -493,7 +517,9 @@ export function PerformancePage() {
                   }
                   const formatted = `${finalScore.toFixed(1)} / 5.0`;
                   const updated = reviews.map((item) =>
-                    item.id === selectedReview.id ? { ...item, score: formatted, status: editStatus } : item
+                    item.id === selectedReview.id
+                      ? { ...item, score: formatted, status: editStatus, promotionStatus: editPromotion, feedback: editFeedback }
+                      : item
                   );
                   setReviews(updated);
                   localStorage.setItem('frdaily_client_performance_reviews', JSON.stringify(updated));

@@ -35,6 +35,11 @@ import {
   ClientAuditLogPage,
   SettingsPage
 } from './portals/client/pages/ClientModulePages';
+import {
+  PayrollPage,
+  EmployeeRelationsPage,
+  HrPoliciesPage
+} from './portals/client/pages/ClientHrModulesPages';
 import EmployeeLayout from './portals/employee/EmployeeLayout';
 import EmployeeDashboardPage from './portals/employee/pages/EmployeeDashboardPage';
 import EmployeeHirePage from './portals/employee/pages/EmployeeHirePage';
@@ -113,6 +118,10 @@ export default function App() {
         <Route path="settings" element={<SettingsPage />} />
         <Route path="documents" element={<DocumentVerificationPage />} />
         <Route path="tasks" element={<TaskManagementPage />} />
+        <Route path="payroll" element={<PayrollPage />} />
+        <Route path="relations" element={<EmployeeRelationsPage />} />
+        <Route path="policies" element={<HrPoliciesPage />} />
+        <Route path="hr-policies" element={<HrPoliciesPage />} />
         <Route
           path="*"
           element={
