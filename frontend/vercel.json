@@ -1,9 +1,12 @@
 {
   "rewrites": [
     {
-      "source": "/((?!assets/|.*\\..*).*)",
+      "source": "/api/:path*",
+      "destination": "https://fr-daily.onrender.com/api/:path*"
+    },
+    {
+      "source": "/((?!assets/|api/|.*\\..*).*)",
       "destination": "/index.html"
     }
   ]
 }
-

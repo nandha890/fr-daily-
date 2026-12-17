@@ -75,10 +75,17 @@ export const LoginPage: React.FC = () => {
 
       handleLoginSuccess(authData);
     } catch (err: any) {
-      setError(
-        err.response?.data?.message ||
-          'Invalid email/password, or your login access has been disabled by your company administrator.'
-      );
+      const status = err.response?.status;
+      if (!err.response || status === 404 || status === 405 || status >= 500) {
+        setError(
+          `Backend server unavailable (${status ? `HTTP ${status}` : 'Network/Waking up'}). Wait 20-30s if the server is waking up, then try again.`
+        );
+      } else {
+        setError(
+          err.response?.data?.message ||
+            'Invalid email/password, or your login access has been disabled by your company administrator.'
+        );
+      }
     } finally {
       setLoading(false);
     }
