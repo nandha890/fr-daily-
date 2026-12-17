@@ -203,7 +203,7 @@ export const LoginPage: React.FC = () => {
         <div className="relative z-10 my-8 flex flex-col items-center">
           <div className="w-full max-w-md h-56 sm:h-64 rounded-2xl overflow-hidden shadow-2xl border border-white/20 bg-slate-950/40 relative">
             <video
-              src="/hero-video.mp4"
+              src="/fr-daily-intro.mp4"
               autoPlay
               loop
               muted
