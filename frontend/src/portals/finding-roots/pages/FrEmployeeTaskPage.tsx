@@ -87,11 +87,21 @@ export const FrEmployeeTaskPage: React.FC = () => {
       return;
     }
 
+    const assignerName = (() => {
+      try {
+        const u = JSON.parse(localStorage.getItem('frdaily_user') || '{}');
+        return u?.fullName || 'Nandha Super Admin';
+      } catch {
+        return 'Nandha Super Admin';
+      }
+    })();
+
     const created = frEmployeeService.addTask({
       title: title.trim(),
       description: description.trim() || 'Internal operational task.',
       assignedToEmployeeId: emp.employeeId,
       assignedToName: emp.fullName,
+      assignedBy: assignerName,
       department: emp.department,
       priority,
       dueDate,
@@ -251,7 +261,7 @@ export const FrEmployeeTaskPage: React.FC = () => {
           </div>
         </div>
 
-        <div className="relative min-w-[240px]">
+        <div className="relative w-full sm:w-auto sm:min-w-[240px]">
           <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
@@ -375,28 +385,26 @@ export const FrEmployeeTaskPage: React.FC = () => {
                               {completionPercent}%
                             </span>
                             <span
-                              className={`text-[10px] font-bold ${
-                                completionPercent === 100
-                                  ? 'text-emerald-600'
-                                  : completionPercent > 0
+                              className={`text-[10px] font-bold ${completionPercent === 100
+                                ? 'text-emerald-600'
+                                : completionPercent > 0
                                   ? 'text-blue-600'
                                   : 'text-slate-400'
-                              }`}
+                                }`}
                             >
                               {completionPercent === 100
                                 ? 'All Done'
                                 : completionPercent > 0
-                                ? 'Active'
-                                : 'Pending'}
+                                  ? 'Active'
+                                  : 'Pending'}
                             </span>
                           </div>
                           <div className="w-full bg-slate-100 rounded-full h-2 overflow-hidden border border-slate-200/50">
                             <div
-                              className={`h-full rounded-full transition-all duration-300 ${
-                                completionPercent === 100
-                                  ? 'bg-emerald-500'
-                                  : 'bg-gradient-to-r from-blue-500 to-indigo-500'
-                              }`}
+                              className={`h-full rounded-full transition-all duration-300 ${completionPercent === 100
+                                ? 'bg-emerald-500'
+                                : 'bg-gradient-to-r from-blue-500 to-indigo-500'
+                                }`}
                               style={{ width: `${completionPercent}%` }}
                             />
                           </div>
@@ -428,18 +436,18 @@ export const FrEmployeeTaskPage: React.FC = () => {
       {/* 3D FLIP CARD REVIEW MODAL                                    */}
       {/* ============================================================ */}
       {reviewEmployee && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
-          <div className="w-full max-w-2xl bg-transparent">
+        <div className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center p-2.5 sm:p-4 bg-slate-900/60 backdrop-blur-xs">
+          <div className="w-full max-w-2xl bg-transparent my-auto">
             {/* Flip Card Controls Top Bar */}
-            <div className="flex items-center justify-between mb-3 bg-white/95 px-4 py-2.5 rounded-xl shadow-lg border border-slate-200">
-              <div className="flex items-center space-x-2">
-                <span className="w-2.5 h-2.5 rounded-full bg-blue-600 animate-pulse" />
-                <span className="text-xs font-bold text-slate-800">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-3 bg-white/95 px-3 sm:px-4 py-2 sm:py-2.5 rounded-xl shadow-lg border border-slate-200">
+              <div className="flex items-center space-x-2 min-w-0">
+                <span className="w-2.5 h-2.5 rounded-full bg-blue-600 animate-pulse shrink-0" />
+                <span className="text-xs font-bold text-slate-800 truncate">
                   Employee Task Review &bull; {reviewEmployee.fullName} ({reviewEmployee.employeeId})
                 </span>
               </div>
 
-              <div className="flex items-center space-x-2">
+              <div className="flex items-center space-x-2 shrink-0">
                 {/* 3D Flip Toggle Button */}
                 <button
                   onClick={() => setIsFlipped(!isFlipped)}
@@ -479,10 +487,10 @@ export const FrEmployeeTaskPage: React.FC = () => {
                     backfaceVisibility: 'hidden',
                     WebkitBackfaceVisibility: 'hidden',
                   }}
-                  className="w-full h-full bg-white rounded-2xl border border-slate-200 shadow-2xl p-6 flex flex-col justify-between space-y-6"
+                  className="w-full h-full bg-white rounded-2xl border border-slate-200 shadow-2xl p-4 sm:p-6 flex flex-col justify-between space-y-5 sm:space-y-6"
                 >
                   {/* Front Header */}
-                  <div className="flex items-start justify-between pb-4 border-b border-slate-100">
+                  <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 pb-4 border-b border-slate-100">
                     <div className="flex items-center space-x-4">
                       <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-blue-600 to-indigo-600 text-white font-extrabold flex items-center justify-center text-2xl shadow-md">
                         {reviewEmployee.fullName.charAt(0).toUpperCase()}
@@ -582,13 +590,13 @@ export const FrEmployeeTaskPage: React.FC = () => {
                     WebkitBackfaceVisibility: 'hidden',
                     transform: 'rotateY(180deg)',
                   }}
-                  className="absolute inset-0 w-full h-full bg-white rounded-2xl border border-slate-200 shadow-2xl p-6 flex flex-col justify-between space-y-4"
+                  className="absolute inset-0 w-full h-full bg-white rounded-2xl border border-slate-200 shadow-2xl p-4 sm:p-6 flex flex-col justify-between space-y-3 sm:space-y-4"
                 >
                   {/* Back Header */}
                   <div>
-                    <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100">
                       <div>
-                        <div className="flex items-center space-x-2">
+                        <div className="flex flex-wrap items-center gap-2">
                           <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
                             Day-Wise View
                           </span>
@@ -602,34 +610,31 @@ export const FrEmployeeTaskPage: React.FC = () => {
                       </div>
 
                       {/* Filter Tabs */}
-                      <div className="flex items-center space-x-1 bg-slate-100 p-1 rounded-lg">
+                      <div className="flex flex-wrap items-center gap-1 bg-slate-100 p-1 rounded-lg w-fit">
                         <button
                           onClick={() => setReviewTab('ALL')}
-                          className={`px-2 py-1 rounded text-[11px] font-bold transition-colors cursor-pointer ${
-                            reviewTab === 'ALL'
-                              ? 'bg-white text-blue-700 shadow-2xs'
-                              : 'text-slate-600 hover:text-slate-900'
-                          }`}
+                          className={`px-2 py-1 rounded text-[11px] font-bold transition-colors cursor-pointer ${reviewTab === 'ALL'
+                            ? 'bg-white text-blue-700 shadow-2xs'
+                            : 'text-slate-600 hover:text-slate-900'
+                            }`}
                         >
                           All ({reviewedEmployeeTasks.length})
                         </button>
                         <button
                           onClick={() => setReviewTab('COMPLETED')}
-                          className={`px-2 py-1 rounded text-[11px] font-bold transition-colors cursor-pointer ${
-                            reviewTab === 'COMPLETED'
-                              ? 'bg-emerald-600 text-white shadow-2xs'
-                              : 'text-slate-600 hover:text-slate-900'
-                          }`}
+                          className={`px-2 py-1 rounded text-[11px] font-bold transition-colors cursor-pointer ${reviewTab === 'COMPLETED'
+                            ? 'bg-emerald-600 text-white shadow-2xs'
+                            : 'text-slate-600 hover:text-slate-900'
+                            }`}
                         >
                           Done ({reviewedCompletedCount})
                         </button>
                         <button
                           onClick={() => setReviewTab('IN_PROGRESS')}
-                          className={`px-2 py-1 rounded text-[11px] font-bold transition-colors cursor-pointer ${
-                            reviewTab === 'IN_PROGRESS'
-                              ? 'bg-blue-600 text-white shadow-2xs'
-                              : 'text-slate-600 hover:text-slate-900'
-                          }`}
+                          className={`px-2 py-1 rounded text-[11px] font-bold transition-colors cursor-pointer ${reviewTab === 'IN_PROGRESS'
+                            ? 'bg-blue-600 text-white shadow-2xs'
+                            : 'text-slate-600 hover:text-slate-900'
+                            }`}
                         >
                           Active ({reviewedInProgressCount})
                         </button>
@@ -674,15 +679,14 @@ export const FrEmployeeTaskPage: React.FC = () => {
                               return (
                                 <div
                                   key={task.id}
-                                  className={`p-3 rounded-xl border transition-all ${
-                                    isDone
-                                      ? 'bg-emerald-50/40 border-emerald-200'
-                                      : 'bg-slate-50/60 border-slate-200'
-                                  }`}
+                                  className={`p-3 rounded-xl border transition-all ${isDone
+                                    ? 'bg-emerald-50/40 border-emerald-200'
+                                    : 'bg-slate-50/60 border-slate-200'
+                                    }`}
                                 >
                                   <div className="flex items-start justify-between gap-2">
                                     <div className="space-y-1">
-                                      <div className="flex items-center space-x-2">
+                                      <div className="flex flex-wrap items-center gap-2">
                                         <span className="font-mono text-[10px] font-bold text-blue-700 bg-blue-100/70 px-1.5 py-0.5 rounded">
                                           {task.taskCode}
                                         </span>
@@ -690,6 +694,10 @@ export const FrEmployeeTaskPage: React.FC = () => {
                                           className={`px-1.5 py-0.5 rounded text-[9px] font-bold border ${prioObj.color}`}
                                         >
                                           {prioObj.label}
+                                        </span>
+                                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200 text-[10px] font-semibold">
+                                          <UserCheck className="w-3 h-3 text-blue-600" />
+                                          <span>Assigned by: {task.assignedBy || 'Nandha Super Admin'}</span>
                                         </span>
                                       </div>
                                       <h4 className="font-bold text-slate-900 text-xs">
@@ -701,11 +709,10 @@ export const FrEmployeeTaskPage: React.FC = () => {
                                     {/* Task Status Pill */}
                                     <div className="text-right shrink-0">
                                       <span
-                                        className={`inline-flex items-center space-x-1 px-2.5 py-1 rounded-full text-[10px] font-bold ${
-                                          isDone
-                                            ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
-                                            : 'bg-blue-100 text-blue-800 border border-blue-200'
-                                        }`}
+                                        className={`inline-flex items-center space-x-1 px-2.5 py-1 rounded-full text-[10px] font-bold ${isDone
+                                          ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
+                                          : 'bg-blue-100 text-blue-800 border border-blue-200'
+                                          }`}
                                       >
                                         {isDone ? (
                                           <Check className="w-3 h-3 text-emerald-700" />
@@ -724,11 +731,10 @@ export const FrEmployeeTaskPage: React.FC = () => {
                                               isDone ? 'IN_PROGRESS' : 'COMPLETED'
                                             )
                                           }
-                                          className={`text-[10px] font-bold underline cursor-pointer ${
-                                            isDone
-                                              ? 'text-slate-500 hover:text-slate-700'
-                                              : 'text-emerald-600 hover:text-emerald-800'
-                                          }`}
+                                          className={`text-[10px] font-bold underline cursor-pointer ${isDone
+                                            ? 'text-slate-500 hover:text-slate-700'
+                                            : 'text-emerald-600 hover:text-emerald-800'
+                                            }`}
                                         >
                                           {isDone ? 'Reopen' : 'Mark Done'}
                                         </button>

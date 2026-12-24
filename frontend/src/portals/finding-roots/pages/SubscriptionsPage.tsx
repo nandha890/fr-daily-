@@ -10,13 +10,23 @@ import {
   Search,
   Download,
   RefreshCw,
-  UserCheck,
   Plus,
   Sliders,
   Check,
   Sparkles,
-  DollarSign,
-  Layers
+  Layers,
+  LayoutDashboard,
+  Briefcase,
+  UserCheck as OnboardIcon,
+  Users,
+  CalendarCheck,
+  Wallet,
+  MessageSquareWarning,
+  TrendingUp,
+  GraduationCap,
+  FileText,
+  ListTodo,
+  UserMinus
 } from 'lucide-react';
 import { platformApi } from '../../../services/api';
 import { Modal } from '../../../components/common/Modal';
@@ -44,6 +54,11 @@ interface ClientSubscriptionItem {
   clientId: string;
   companyName: string;
   slug: string;
+  industry: string;
+  contactEmail: string;
+  contactPhone: string;
+  joinedDate: string;
+  enabledModules: string[];
   planCode: string;
   planName: string;
   seatsUsed: number;
@@ -51,21 +66,38 @@ interface ClientSubscriptionItem {
   contractExpiry: string;
   billingTerms: string;
   annualCost: string;
-  paymentMethod: string;
-  taxId: string;
-  status: 'Active' | 'Expiring' | 'Suspended';
+  status: 'Active' | 'Expiring' | 'Inactive';
 }
 
+const MODULE_LABELS: Record<string, string> = {
+  WELCOME: 'Overview',
+  HIRING: 'Hire',
+  ONBOARDING: 'Onboard',
+  PEOPLE: 'People Management',
+  ATTENDANCE_LEAVE: 'Attendance & Leave',
+  PAYROLL: 'Payroll',
+  RELATIONS: 'Employee Relations',
+  PERFORMANCE: 'Performance & Appraisal',
+  TRAIN_ACCELERATE: 'Train & Accelerate',
+  POLICIES: 'HR Policies',
+  TASK_MANAGEMENT: 'Task Management',
+  PROGRESS: 'Performance & Appraisal',
+  EXIT_ALUMNI: 'Exit & Alumni',
+};
+
 const CANONICAL_MODULES = [
-  { id: 'MOD-01', name: 'Welcome & Dashboard', tier: 'All Plans', color: 'bg-blue-50 text-blue-700 border-blue-200' },
-  { id: 'MOD-02', name: 'Hiring & Jobs (ATS)', tier: 'Growth & Enterprise', color: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
-  { id: 'MOD-03', name: 'New Hire Onboarding', tier: 'Growth & Enterprise', color: 'bg-purple-50 text-purple-700 border-purple-200' },
-  { id: 'MOD-04', name: 'Performance & Reviews', tier: 'Enterprise Only', color: 'bg-amber-50 text-amber-700 border-amber-200' },
-  { id: 'MOD-05', name: 'People Directory', tier: 'All Plans', color: 'bg-indigo-50 text-indigo-700 border-indigo-200' },
-  { id: 'MOD-06', name: 'Attendance & Leaves', tier: 'All Plans', color: 'bg-teal-50 text-teal-700 border-teal-200' },
-  { id: 'MOD-07', name: 'Training & Courses', tier: 'Growth & Enterprise', color: 'bg-rose-50 text-rose-700 border-rose-200' },
-  { id: 'MOD-08', name: 'Career Growth (OKRs)', tier: 'Enterprise Only', color: 'bg-cyan-50 text-cyan-700 border-cyan-200' },
-  { id: 'MOD-09', name: 'Exit & Offboarding', tier: 'Growth & Enterprise', color: 'bg-slate-100 text-slate-700 border-slate-300' },
+  { id: 'MOD-01', name: 'Overview', desc: 'Home screen and quick summary', tier: 'All Plans', icon: LayoutDashboard, iconBg: 'bg-blue-50 text-blue-600', color: 'bg-blue-50 text-blue-700 border-blue-200' },
+  { id: 'MOD-02', name: 'Hire', desc: 'Post jobs and hire new staff', tier: 'Core & Premium', icon: Briefcase, iconBg: 'bg-emerald-50 text-emerald-600', color: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
+  { id: 'MOD-03', name: 'Onboard', desc: 'Joining papers and setup steps', tier: 'Core & Premium', icon: OnboardIcon, iconBg: 'bg-teal-50 text-teal-600', color: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
+  { id: 'MOD-04', name: 'People Management', desc: 'Staff directory and team list', tier: 'All Plans', icon: Users, iconBg: 'bg-indigo-50 text-indigo-600', color: 'bg-blue-50 text-blue-700 border-blue-200' },
+  { id: 'MOD-05', name: 'Attendance & Leave', desc: 'Daily clock-in, hours, and leaves', tier: 'All Plans', icon: CalendarCheck, iconBg: 'bg-cyan-50 text-cyan-600', color: 'bg-blue-50 text-blue-700 border-blue-200' },
+  { id: 'MOD-06', name: 'Payroll', desc: 'Monthly salaries and payslips', tier: 'Core & Premium', icon: Wallet, iconBg: 'bg-emerald-50 text-emerald-700', color: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
+  { id: 'MOD-07', name: 'Employee Relations', desc: 'Staff complaints and support cases', tier: 'Premium Only', icon: MessageSquareWarning, iconBg: 'bg-amber-50 text-amber-600', color: 'bg-purple-50 text-purple-700 border-purple-200' },
+  { id: 'MOD-08', name: 'Performance & Appraisal', desc: 'Work scores, reviews, and raises', tier: 'Premium Only', icon: TrendingUp, iconBg: 'bg-purple-50 text-purple-600', color: 'bg-purple-50 text-purple-700 border-purple-200' },
+  { id: 'MOD-09', name: 'Train & Accelerate', desc: 'Staff courses and learning files', tier: 'Core & Premium', icon: GraduationCap, iconBg: 'bg-sky-50 text-sky-600', color: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
+  { id: 'MOD-10', name: 'HR Policies', desc: 'Company rules and compliance docs', tier: 'Premium Only', icon: FileText, iconBg: 'bg-slate-100 text-slate-700', color: 'bg-purple-50 text-purple-700 border-purple-200' },
+  { id: 'MOD-11', name: 'Task Management', desc: 'Daily work assignments and tracking', tier: 'Core & Premium', icon: ListTodo, iconBg: 'bg-violet-50 text-violet-600', color: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
+  { id: 'MOD-12', name: 'Exit & Alumni', desc: 'Resignations and final settlement', tier: 'Core & Premium', icon: UserMinus, iconBg: 'bg-rose-50 text-rose-600', color: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
 ];
 
 export const SubscriptionsPage: React.FC = () => {
@@ -141,13 +173,13 @@ export const SubscriptionsPage: React.FC = () => {
     const isEnterprise = client.planCode === 'FR_DAILY_PREMIUM';
     const isCore = client.planCode === 'FR_DAILY_CORE';
     const planName = isEnterprise
-      ? 'Enterprise Plus Dedicated'
+      ? 'FR DAILY Premium'
       : isCore
-      ? 'Premium Growth Suite'
-      : 'Essential Starter Core';
-    const seatLimit = isEnterprise ? 15000 : isCore ? 5000 : 1000;
-    const cost = isEnterprise ? '$42,000.00 / yr' : isCore ? '$3,800.00 / mo' : '$1,500.00 / mo';
-    const terms = isEnterprise ? 'Annual Prepaid' : isCore ? 'Monthly Invoice' : 'Annual Prepaid';
+      ? 'FR DAILY Core'
+      : 'FR DAILY Essential';
+    const seatLimit = isEnterprise ? 1000 : isCore ? 250 : 50;
+    const cost = isEnterprise ? '$299 / month' : isCore ? '$149 / month' : '$49 / month';
+    const terms = isEnterprise ? 'Paid Yearly' : 'Paid Monthly';
 
     return {
       id: client.id,
@@ -155,16 +187,19 @@ export const SubscriptionsPage: React.FC = () => {
       clientId: client.id,
       companyName: client.name,
       slug: client.slug || client.id.toLowerCase(),
+      industry: client.industry || 'General Business',
+      contactEmail: client.contactEmail || 'Not set',
+      contactPhone: client.contactPhone || 'Not set',
+      joinedDate: client.createdAt || '',
+      enabledModules: Array.isArray(client.enabledModules) ? client.enabledModules : [],
       planCode: client.planCode,
       planName,
-      seatsUsed: client.employeeCount || 24,
+      seatsUsed: client.employeeCount || 0,
       seatLimit,
       contractExpiry: index === 0 ? '2027-11-30' : '2026-10-15',
       billingTerms: terms,
       annualCost: cost,
-      paymentMethod: 'Stripe Direct ACH',
-      taxId: `US-EIN-94-${client.slug?.toUpperCase() || '3910482'}`,
-      status: client.status === 'ACTIVE' ? 'Active' : 'Suspended',
+      status: client.status === 'ACTIVE' ? 'Active' : 'Inactive',
     };
   });
 
@@ -176,15 +211,18 @@ export const SubscriptionsPage: React.FC = () => {
       clientId: 'CL-000',
       companyName: 'No Company Selected',
       slug: 'none',
+      industry: 'General Business',
+      contactEmail: 'Not set',
+      contactPhone: 'Not set',
+      joinedDate: '',
+      enabledModules: [],
       planCode: 'FR_DAILY_CORE',
-      planName: 'No Active Subscription',
+      planName: 'No Active Plan',
       seatsUsed: 0,
-      seatLimit: 1000,
+      seatLimit: 250,
       contractExpiry: 'N/A',
       billingTerms: 'None',
       annualCost: '$0',
-      paymentMethod: 'None',
-      taxId: 'N/A',
       status: 'Active',
     }
   );
@@ -193,7 +231,6 @@ export const SubscriptionsPage: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [isCreatePlanModalOpen, setIsCreatePlanModalOpen] = useState(false);
   const [isAssignPlanModalOpen, setIsAssignPlanModalOpen] = useState(false);
-  const [isRenewModalOpen, setIsRenewModalOpen] = useState(false);
   const [isInspectorModalOpen, setIsInspectorModalOpen] = useState(false);
 
   // New plan form state
@@ -256,9 +293,9 @@ export const SubscriptionsPage: React.FC = () => {
       await refetchClients();
       setSelectedSub(prev => ({
         ...prev,
-        status: nextStatus === 'ACTIVE' ? 'Active' : 'Suspended',
+        status: nextStatus === 'ACTIVE' ? 'Active' : 'Inactive',
       }));
-      toast.success(`Company subscription status updated to ${nextStatus}!`);
+      toast.success(`Company subscription status updated to ${nextStatus === 'ACTIVE' ? 'Active' : 'Inactive'}!`);
     } catch (err: any) {
       toast.error('Failed to update status: ' + (err.response?.data?.message || err.message));
     }
@@ -283,58 +320,42 @@ export const SubscriptionsPage: React.FC = () => {
       {/* =========================================================================
           1. HEADER & ACTIONS
           ========================================================================= */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div>
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="min-w-0">
           <div className="flex items-center space-x-2 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
             <span>Super Admin</span>
             <span>&gt;</span>
             <span className="text-blue-600">Subscriptions &amp; Plans</span>
           </div>
 
-          <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 mt-1.5">
-            <h1 className="text-xl font-extrabold text-slate-900 tracking-tight">
-              Subscription &amp; Plans Management
+          <div className="flex flex-wrap items-center gap-2.5 mt-1.5">
+            <h1 className="text-xl font-extrabold text-slate-900 tracking-tight whitespace-nowrap">
+              Subscription &amp; Plans
             </h1>
-            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-50 text-blue-700 border border-blue-200 w-fit">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-50 text-blue-700 border border-blue-200 whitespace-nowrap">
               <span className="w-1.5 h-1.5 rounded-full bg-blue-500" />
               <span>Live Plan Engine</span>
             </span>
           </div>
 
           <p className="text-xs text-slate-500 mt-1">
-            Manage company pricing packages, seat allowances, and client subscription renewals.
+            Manage company plans, staff limits, and included system modules.
           </p>
         </div>
 
         {/* Top Action Buttons */}
-        <div className="flex flex-wrap items-center gap-2 self-start lg:self-auto">
+        <div className="flex flex-wrap items-center gap-2.5">
           <button
             onClick={handleExport}
-            className="flex items-center space-x-1.5 px-3 py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 rounded-lg text-xs font-semibold shadow-2xs transition-colors"
+            className="flex items-center space-x-1.5 px-3.5 py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 rounded-lg text-xs font-semibold shadow-2xs transition-colors whitespace-nowrap"
           >
             <Download className="w-3.5 h-3.5 text-slate-500" />
             <span>Export Data</span>
           </button>
 
           <button
-            onClick={() => setIsRenewModalOpen(true)}
-            className="flex items-center space-x-1.5 px-3 py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 rounded-lg text-xs font-semibold shadow-2xs transition-colors"
-          >
-            <RefreshCw className="w-3.5 h-3.5 text-blue-600" />
-            <span>Renew Subscription</span>
-          </button>
-
-          <button
-            onClick={() => setIsAssignPlanModalOpen(true)}
-            className="flex items-center space-x-1.5 px-3 py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 rounded-lg text-xs font-semibold shadow-2xs transition-colors"
-          >
-            <UserCheck className="w-3.5 h-3.5 text-emerald-600" />
-            <span>Assign Plan</span>
-          </button>
-
-          <button
             onClick={() => setIsCreatePlanModalOpen(true)}
-            className="flex items-center space-x-1.5 px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold shadow-2xs transition-colors"
+            className="flex items-center space-x-1.5 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold shadow-2xs transition-colors whitespace-nowrap"
           >
             <Plus className="w-4 h-4" />
             <span>Create New Plan</span>
@@ -343,85 +364,67 @@ export const SubscriptionsPage: React.FC = () => {
       </div>
 
       {/* =========================================================================
-          2. SUMMARY METRIC CARDS (6 CARDS)
+          2. SUMMARY METRIC CARDS (5 ALIGNED CARDS)
           ========================================================================= */}
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
         {/* Card 1: Total Plans */}
-        <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-2xs">
-          <div className="flex items-center justify-between text-slate-500 mb-1">
-            <span className="text-[10px] font-bold uppercase tracking-wider">Total Plans</span>
-            <Layers className="w-3.5 h-3.5 text-blue-600" />
+        <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs flex flex-col justify-between min-h-[104px]">
+          <div className="flex items-center justify-between text-slate-500">
+            <span className="text-[10px] font-bold uppercase tracking-wider whitespace-nowrap">Total Plans</span>
+            <Layers className="w-4 h-4 text-blue-600 shrink-0" />
           </div>
-          <div className="text-xl font-extrabold text-slate-900 font-mono">
+          <div className="text-2xl font-extrabold text-slate-900 font-mono my-1">
             {plansList.length}
           </div>
-          <p className="text-[10px] text-slate-400 mt-1">Enterprise, Growth, Starter</p>
+          <p className="text-[11px] text-slate-400">Available company tiers</p>
         </div>
 
-        {/* Card 2: Active Subscriptions */}
-        <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-2xs">
-          <div className="flex items-center justify-between text-slate-500 mb-1">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-700">Active Companies</span>
-            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+        {/* Card 2: Active Companies */}
+        <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs flex flex-col justify-between min-h-[104px]">
+          <div className="flex items-center justify-between text-slate-500">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-700 whitespace-nowrap">Active Companies</span>
+            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
           </div>
-          <div className="text-xl font-extrabold text-slate-900 font-mono">
+          <div className="text-2xl font-extrabold text-slate-900 font-mono my-1">
             {clientSubscriptions.filter(s => s.status === 'Active').length}
           </div>
-          <p className="text-[10px] text-slate-400 mt-1">Paying client workspaces</p>
+          <p className="text-[11px] text-slate-400">Paying client workspaces</p>
         </div>
 
-        {/* Card 3: Free Trial Accounts */}
-        <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-2xs">
-          <div className="flex items-center justify-between text-slate-500 mb-1">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-purple-700">Free Trials</span>
-            <Sparkles className="w-3.5 h-3.5 text-purple-600" />
+        {/* Card 3: Free Trials */}
+        <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs flex flex-col justify-between min-h-[104px]">
+          <div className="flex items-center justify-between text-slate-500">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-purple-700 whitespace-nowrap">Free Trials</span>
+            <Sparkles className="w-4 h-4 text-purple-600 shrink-0" />
           </div>
-          <div className="text-xl font-extrabold text-slate-900 font-mono">
+          <div className="text-2xl font-extrabold text-slate-900 font-mono my-1">
             {clientSubscriptions.filter(s => s.planCode === 'FR_DAILY_TRIAL').length}
           </div>
-          <p className="text-[10px] text-slate-400 mt-1">14-day evaluation accounts</p>
+          <p className="text-[11px] text-slate-400">14-day trial accounts</p>
         </div>
 
         {/* Card 4: Expiring Soon */}
-        <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-2xs">
-          <div className="flex items-center justify-between text-slate-500 mb-1">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-amber-700">Expiring Soon</span>
-            <Clock className="w-3.5 h-3.5 text-amber-600" />
+        <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs flex flex-col justify-between min-h-[104px]">
+          <div className="flex items-center justify-between text-slate-500">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-amber-700 whitespace-nowrap">Expiring Soon</span>
+            <Clock className="w-4 h-4 text-amber-600 shrink-0" />
           </div>
-          <div className="text-xl font-extrabold text-slate-900 font-mono">
+          <div className="text-2xl font-extrabold text-slate-900 font-mono my-1">
             {clientSubscriptions.filter(s => s.status === 'Expiring').length}
           </div>
-          <p className="text-[10px] text-slate-400 mt-1">Next 30 days renewal</p>
+          <p className="text-[11px] text-slate-400">Renewal in next 30 days</p>
         </div>
 
-        {/* Card 5: Needs Attention */}
-        <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-2xs">
-          <div className="flex items-center justify-between text-slate-500 mb-1">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-rose-700">Suspended</span>
-            <ShieldAlert className="w-3.5 h-3.5 text-rose-600" />
+        {/* Card 5: Inactive */}
+        <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs flex flex-col justify-between min-h-[104px]">
+          <div className="flex items-center justify-between text-slate-500">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-rose-700 whitespace-nowrap">Inactive</span>
+            <ShieldAlert className="w-4 h-4 text-rose-600 shrink-0" />
           </div>
-          <div className="text-xl font-extrabold text-slate-900 font-mono">
-            {clientSubscriptions.filter(s => s.status === 'Suspended').length}
+          <div className="text-2xl font-extrabold text-slate-900 font-mono my-1">
+            {clientSubscriptions.filter(s => s.status === 'Inactive').length}
           </div>
-          <p className="text-[10px] text-slate-400 mt-1">Suspended subscriptions</p>
-        </div>
-
-        {/* Card 6: Estimated Monthly Revenue */}
-        <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-2xs">
-          <div className="flex items-center justify-between text-slate-500 mb-1">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-700">Monthly Revenue</span>
-            <DollarSign className="w-3.5 h-3.5 text-emerald-600" />
-          </div>
-          <div className="text-xl font-extrabold text-slate-900 font-mono">
-            ${clientSubscriptions.reduce((acc, sub) => {
-              if (sub.status !== 'Active') return acc;
-              if (sub.planCode === 'FR_DAILY_PREMIUM') return acc + 3500;
-              if (sub.planCode === 'FR_DAILY_CORE') return acc + 3800;
-              if (sub.planCode === 'FR_DAILY_ESSENTIAL') return acc + 1500;
-              return acc;
-            }, 0).toLocaleString()}
-          </div>
-          <p className="text-[10px] text-emerald-600 font-semibold mt-1">Active client billing</p>
+          <p className="text-[11px] text-slate-400">Inactive subscriptions</p>
         </div>
       </div>
 
@@ -584,44 +587,44 @@ export const SubscriptionsPage: React.FC = () => {
             </div>
           )}
 
-          {/* SECTION B: CLIENT SUBSCRIPTIONS LEDGER */}
+          {/* SECTION B: CLIENT COMPANIES & PLANS */}
           {(activeTab === 'all' || activeTab === 'clients') && (
-            <div className="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
-              <div className="p-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div>
-                  <h2 className="text-sm font-bold text-slate-900 tracking-tight flex items-center gap-2">
-                    <Building2 className="w-4 h-4 text-emerald-600" />
-                    <span>Company Subscriptions Ledger</span>
-                  </h2>
-                  <p className="text-[11px] text-slate-500 mt-0.5">
-                    Active client contracts, renewal dates, and license usage.
-                  </p>
+            <div className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs overflow-hidden">
+              <div className="p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-center space-x-2.5">
+                  <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+                    <Building2 className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <h2 className="text-base font-bold text-slate-900">Client Companies &amp; Plans</h2>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      Companies using FR Daily, their plan, staff count, and renewal date.
+                    </p>
+                  </div>
                 </div>
 
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-bold text-slate-500 bg-slate-100 px-2.5 py-1 rounded-md">
-                    {filteredSubs.length} Companies Subscribed
-                  </span>
-                </div>
+                <span className="text-xs font-bold text-slate-600 bg-slate-100 px-3 py-1 rounded-full self-start sm:self-auto">
+                  {filteredSubs.length} {filteredSubs.length === 1 ? 'Company' : 'Companies'}
+                </span>
               </div>
 
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse text-xs">
                   <thead>
-                    <tr className="bg-slate-50/90 border-b border-slate-200 text-[10px] font-bold text-slate-500 uppercase tracking-wider">
-                      <th className="px-4 py-3">Company Name</th>
-                      <th className="px-4 py-3">Current Plan</th>
-                      <th className="px-4 py-3">Seats Used</th>
-                      <th className="px-4 py-3">Renewal Date</th>
-                      <th className="px-4 py-3">Status</th>
-                      <th className="px-4 py-3 text-right">Actions</th>
+                    <tr className="bg-slate-50/80 border-b border-slate-200 text-[10px] font-bold text-slate-500 uppercase tracking-wider">
+                      <th className="px-5 py-3">Company</th>
+                      <th className="px-5 py-3">Plan</th>
+                      <th className="px-5 py-3">Staff Used</th>
+                      <th className="px-5 py-3">Renewal Date</th>
+                      <th className="px-5 py-3">Status</th>
+                      <th className="px-5 py-3 text-right">Details</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
                     {filteredSubs.length === 0 ? (
                       <tr>
-                        <td colSpan={6} className="px-4 py-8 text-center text-slate-400">
-                          No company subscriptions found. Click "Assign Plan to Client" to assign a plan.
+                        <td colSpan={6} className="px-5 py-8 text-center text-slate-400">
+                          No companies found. Click "Assign Plan to Client" to add a plan.
                         </td>
                       </tr>
                     ) : (
@@ -632,33 +635,40 @@ export const SubscriptionsPage: React.FC = () => {
                             setSelectedSub(sub);
                             setIsInspectorModalOpen(true);
                           }}
-                          className="cursor-pointer hover:bg-blue-50/50 transition-colors"
+                          className="cursor-pointer hover:bg-blue-50/40 transition-colors"
                         >
-                          <td className="px-4 py-3.5">
-                            <div className="font-bold text-slate-900">{sub.companyName}</div>
-                            <span className="text-[10px] text-slate-400 font-mono">
-                              {sub.subId} &bull; {sub.slug}.com
+                          <td className="px-5 py-4">
+                            <div className="flex items-center space-x-3">
+                              <div className="w-9 h-9 rounded-xl bg-emerald-600 text-white font-bold flex items-center justify-center text-xs shrink-0">
+                                {sub.companyName.substring(0, 2).toUpperCase()}
+                              </div>
+                              <div>
+                                <div className="font-bold text-slate-900 text-sm">{sub.companyName}</div>
+                                <div className="text-[11px] text-slate-500">
+                                  {sub.industry} &bull; {sub.contactEmail}
+                                </div>
+                              </div>
+                            </div>
+                          </td>
+
+                          <td className="px-5 py-4">
+                            <span className="inline-flex px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 border border-blue-200/80 font-bold text-[11px]">
+                              {sub.planName}
                             </span>
                           </td>
 
-                          <td className="px-4 py-3.5 font-semibold text-slate-800">
-                            {sub.planName}
+                          <td className="px-5 py-4">
+                            <span className="font-bold text-slate-900">{sub.seatsUsed}</span>
+                            <span className="text-slate-400 text-[11px]"> of {sub.seatLimit.toLocaleString()} staff</span>
                           </td>
 
-                          <td className="px-4 py-3.5">
-                            <span className="font-bold text-slate-900 font-mono">
-                              {sub.seatsUsed}
-                            </span>
-                            <span className="text-slate-400 text-[11px]"> / {sub.seatLimit.toLocaleString()}</span>
-                          </td>
-
-                          <td className="px-4 py-3.5 text-slate-600">
+                          <td className="px-5 py-4 text-slate-600 font-medium">
                             {sub.contractExpiry === 'N/A' ? 'N/A' : formatDisplayDate(sub.contractExpiry, dateFmt)}
                           </td>
 
-                          <td className="px-4 py-3.5">
+                          <td className="px-5 py-4">
                             <span
-                              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold ${
+                              className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
                                 sub.status === 'Active'
                                   ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                                   : 'bg-rose-50 text-rose-700 border border-rose-200'
@@ -673,14 +683,14 @@ export const SubscriptionsPage: React.FC = () => {
                             </span>
                           </td>
 
-                          <td className="px-4 py-3.5 text-right">
+                          <td className="px-5 py-4 text-right">
                             <button
                               onClick={(e) => {
                                 e.stopPropagation();
                                 setSelectedSub(sub);
                                 setIsInspectorModalOpen(true);
                               }}
-                              className="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded text-[11px] font-bold shadow-2xs transition-colors"
+                              className="px-3.5 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold shadow-2xs transition-colors cursor-pointer"
                             >
                               Inspect
                             </button>
@@ -694,199 +704,238 @@ export const SubscriptionsPage: React.FC = () => {
             </div>
           )}
 
-          {/* SECTION C: 9 CANONICAL MODULES ENTITLEMENT MATRIX */}
+          {/* SECTION C: MODULES INCLUDED BY PLAN (REDESIGNED WITH EXACT EXISTING MODULE NAMES) */}
           {(activeTab === 'all' || activeTab === 'matrix') && (
-            <div className="bg-white rounded-xl border border-slate-200 shadow-2xs p-5 space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-slate-100 gap-3">
-                <div>
-                  <h3 className="text-sm font-bold text-slate-900 tracking-tight flex items-center gap-2">
-                    <Layers className="w-4 h-4 text-purple-600" />
-                    <span>System Features by Subscription Plan</span>
-                  </h3>
-                  <p className="text-[11px] text-slate-500 mt-0.5">
-                    Which workforce tools are automatically enabled for each subscription tier.
-                  </p>
+            <div className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs overflow-hidden">
+              <div className="p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-center space-x-2.5">
+                  <div className="w-9 h-9 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center shrink-0">
+                    <Layers className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <h3 className="text-base font-bold text-slate-900">
+                      Modules Included by Plan
+                    </h3>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      All company modules in FR Daily and which plan includes each module.
+                    </p>
+                  </div>
                 </div>
 
                 <Link
                   to="/portal/finding-roots/modules-control"
-                  className="flex items-center space-x-1 px-3 py-1.5 bg-blue-50 text-blue-700 border border-blue-200 rounded-lg text-xs font-bold hover:bg-blue-100 transition-colors w-fit"
+                  className="inline-flex items-center space-x-1.5 px-3.5 py-2 bg-blue-50 text-blue-700 border border-blue-200 rounded-xl text-xs font-bold hover:bg-blue-100 transition-colors whitespace-nowrap self-start sm:self-auto"
                 >
                   <Sliders className="w-3.5 h-3.5" />
                   <span>Configure Tool Settings</span>
                 </Link>
               </div>
 
-              {/* 3x3 Cards Grid for the 9 Modules */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
-                {CANONICAL_MODULES.map((mod, idx) => (
-                  <div
-                    key={mod.id}
-                    className="p-3 bg-slate-50/70 border border-slate-200 rounded-xl flex items-center justify-between hover:border-slate-300 transition-colors"
-                  >
-                    <div>
-                      <span className="text-[10px] font-mono text-slate-400 block">
-                        {idx + 1}. {mod.id}
-                      </span>
-                      <h4 className="text-xs font-bold text-slate-900 mt-0.5">
-                        {mod.name}
-                      </h4>
-                    </div>
+              <div className="p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 bg-slate-50/30">
+                {CANONICAL_MODULES.map((mod) => {
+                  const Icon = mod.icon;
+                  return (
+                    <div
+                      key={mod.id}
+                      className="p-4 bg-white border border-slate-200/90 rounded-xl flex items-start justify-between gap-3 hover:border-slate-300 hover:shadow-2xs transition-all"
+                    >
+                      <div className="flex items-start space-x-3 min-w-0">
+                        <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${mod.iconBg}`}>
+                          <Icon className="w-4 h-4" />
+                        </div>
+                        <div className="min-w-0">
+                          <h4 className="text-xs font-bold text-slate-900 leading-snug">
+                            {mod.name}
+                          </h4>
+                          <p className="text-[11px] text-slate-500 mt-0.5 leading-snug">
+                            {mod.desc}
+                          </p>
+                        </div>
+                      </div>
 
-                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded border ${mod.color}`}>
-                      {mod.tier}
-                    </span>
-                  </div>
-                ))}
+                      <span className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full border shrink-0 whitespace-nowrap ${mod.color}`}>
+                        {mod.tier}
+                      </span>
+                    </div>
+                  );
+                })}
               </div>
             </div>
           )}
       </div>
 
       {/* =========================================================================
-          CLIENT CARD POPUP MODAL (SIMPLE & USER FRIENDLY)
+          FULL COMPANY DETAILS MODAL (ALL DATA IN BASIC ENGLISH)
           ========================================================================= */}
       <Modal
         isOpen={isInspectorModalOpen}
         onClose={() => setIsInspectorModalOpen(false)}
-        title="Client Subscription Card"
+        title="Company Full Details"
       >
-        <div className="space-y-4">
-          {/* Header */}
-          <div className="flex items-start justify-between pb-3 border-b border-slate-100">
-            <div>
-              <div className="flex items-center space-x-2">
-                <span className="text-[10px] font-extrabold bg-blue-600 text-white px-2 py-0.5 rounded font-mono">
-                  {selectedSub.subId}
-                </span>
-                <span
-                  className={`text-[10px] font-bold px-2 py-0.5 rounded border ${
-                    selectedSub.status === 'Active'
-                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                      : 'bg-rose-50 text-rose-700 border-rose-200'
-                  }`}
-                >
-                  {selectedSub.status}
+        <div className="space-y-5">
+          {/* Header Banner */}
+          <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center justify-between gap-3">
+            <div className="flex items-center space-x-3 min-w-0">
+              <div className="w-11 h-11 rounded-xl bg-emerald-600 text-white font-bold flex items-center justify-center text-sm shrink-0 shadow-xs">
+                {selectedSub.companyName.substring(0, 2).toUpperCase()}
+              </div>
+              <div className="min-w-0">
+                <h3 className="text-base font-extrabold text-slate-900 truncate">
+                  {selectedSub.companyName}
+                </h3>
+                <p className="text-xs text-slate-500 truncate">
+                  {selectedSub.industry} &bull; Code: {selectedSub.slug}
+                </p>
+              </div>
+            </div>
+
+            <span
+              className={`inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1 rounded-full shrink-0 ${
+                selectedSub.status === 'Active'
+                  ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                  : 'bg-rose-50 text-rose-700 border border-rose-200'
+              }`}
+            >
+              <span
+                className={`w-2 h-2 rounded-full ${
+                  selectedSub.status === 'Active' ? 'bg-emerald-500' : 'bg-rose-500'
+                }`}
+              />
+              <span>{selectedSub.status}</span>
+            </span>
+          </div>
+
+          {/* 1. Company Contact & Joining Information */}
+          <div>
+            <h4 className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">
+              Company Information
+            </h4>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+              <div className="p-3 rounded-xl bg-white border border-slate-200/80">
+                <span className="text-[11px] text-slate-400 block">Contact Email</span>
+                <span className="font-bold text-slate-900 break-all mt-0.5 block">
+                  {selectedSub.contactEmail}
                 </span>
               </div>
-              <h3 className="text-base font-extrabold text-slate-900 mt-1 tracking-tight">
-                {selectedSub.companyName}
-              </h3>
-              <p className="text-[10px] text-slate-400 font-mono mt-0.5">
-                Tax ID: {selectedSub.taxId}
-              </p>
+              <div className="p-3 rounded-xl bg-white border border-slate-200/80">
+                <span className="text-[11px] text-slate-400 block">Phone Number</span>
+                <span className="font-bold text-slate-900 mt-0.5 block">
+                  {selectedSub.contactPhone}
+                </span>
+              </div>
+              <div className="p-3 rounded-xl bg-white border border-slate-200/80">
+                <span className="text-[11px] text-slate-400 block">Business Type</span>
+                <span className="font-bold text-slate-900 mt-0.5 block">
+                  {selectedSub.industry}
+                </span>
+              </div>
+              <div className="p-3 rounded-xl bg-white border border-slate-200/80">
+                <span className="text-[11px] text-slate-400 block">Date Joined</span>
+                <span className="font-bold text-slate-900 mt-0.5 block">
+                  {selectedSub.joinedDate ? formatDisplayDate(selectedSub.joinedDate, dateFmt) : 'Recently'}
+                </span>
+              </div>
             </div>
           </div>
 
-          {/* Simple Details List */}
-          <div className="space-y-2 text-xs">
-            <div className="flex justify-between py-1 border-b border-slate-100">
-              <span className="text-slate-500">Plan Name</span>
-              <span className="font-bold text-slate-900">{selectedSub.planName}</span>
-            </div>
-            <div className="flex justify-between py-1 border-b border-slate-100">
-              <span className="text-slate-500">Billing Schedule</span>
-              <span className="font-semibold text-slate-800">{selectedSub.billingTerms}</span>
-            </div>
-            <div className="flex justify-between py-1 border-b border-slate-100">
-              <span className="text-slate-500">Renewal Date</span>
-              <span className="font-semibold text-slate-800">{selectedSub.contractExpiry === 'N/A' ? 'N/A' : formatDisplayDate(selectedSub.contractExpiry, dateFmt)}</span>
-            </div>
-            <div className="flex justify-between py-1 border-b border-slate-100">
-              <span className="text-slate-500">Subscription Cost</span>
-              <span className="font-extrabold text-blue-600 font-mono">{selectedSub.annualCost}</span>
-            </div>
-            <div className="flex justify-between py-1 border-b border-slate-100">
-              <span className="text-slate-500">Payment Mode</span>
-              <span className="font-medium text-slate-700">{selectedSub.paymentMethod}</span>
+          {/* 2. Plan & Payment Details */}
+          <div>
+            <h4 className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">
+              Plan &amp; Renewal
+            </h4>
+            <div className="rounded-xl border border-slate-200/80 divide-y divide-slate-100 text-xs bg-white">
+              <div className="flex justify-between px-3.5 py-2.5">
+                <span className="text-slate-500">Current Plan</span>
+                <span className="font-bold text-slate-900">{selectedSub.planName}</span>
+              </div>
+              <div className="flex justify-between px-3.5 py-2.5">
+                <span className="text-slate-500">Payment Schedule</span>
+                <span className="font-semibold text-slate-800">{selectedSub.billingTerms}</span>
+              </div>
+              <div className="flex justify-between px-3.5 py-2.5">
+                <span className="text-slate-500">Plan Price</span>
+                <span className="font-bold text-blue-600">{selectedSub.annualCost}</span>
+              </div>
+              <div className="flex justify-between px-3.5 py-2.5">
+                <span className="text-slate-500">Next Renewal Date</span>
+                <span className="font-semibold text-slate-800">
+                  {selectedSub.contractExpiry === 'N/A' ? 'N/A' : formatDisplayDate(selectedSub.contractExpiry, dateFmt)}
+                </span>
+              </div>
             </div>
           </div>
 
-          {/* Employee Seat Usage */}
-          <div className="bg-slate-50 p-3 rounded-xl border border-slate-200">
-            <div className="flex items-center justify-between text-xs mb-1.5">
-              <span className="font-bold text-slate-700">Staff Seats</span>
-              <span className="font-mono font-bold text-blue-600">
-                {selectedSub.seatsUsed} / {selectedSub.seatLimit.toLocaleString()} Seats
+          {/* 3. Staff Count & Limit */}
+          <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-200/80">
+            <div className="flex items-center justify-between text-xs mb-2">
+              <span className="font-bold text-slate-800">Staff Members Added</span>
+              <span className="font-bold text-blue-600">
+                {selectedSub.seatsUsed} of {selectedSub.seatLimit.toLocaleString()} staff
               </span>
             </div>
             <div className="w-full bg-slate-200 h-2 rounded-full overflow-hidden">
               <div
                 className="bg-blue-600 h-2 rounded-full transition-all"
                 style={{
-                  width: `${Math.min(100, Math.round((selectedSub.seatsUsed / selectedSub.seatLimit) * 100))}%`,
+                  width: `${Math.min(100, Math.max(selectedSub.seatsUsed > 0 ? 4 : 0, Math.round((selectedSub.seatsUsed / selectedSub.seatLimit) * 100)))}%`,
                 }}
               />
             </div>
-            <p className="text-[10px] text-slate-400 mt-1.5">
-              {Math.round((selectedSub.seatsUsed / selectedSub.seatLimit) * 100)}% of total allowance in use.
+            <p className="text-[11px] text-slate-500 mt-1.5">
+              {selectedSub.seatsUsed} {selectedSub.seatsUsed === 1 ? 'person is' : 'people are'} currently using this company account.
             </p>
           </div>
 
-          {/* Database Specs */}
-          <div className="grid grid-cols-2 gap-2 text-[10px]">
-            <div className="p-2 bg-slate-50 rounded-lg border border-slate-200">
-              <span className="text-slate-400 block font-semibold">Database Storage</span>
-              <span className="font-mono font-bold text-slate-800 mt-0.5 block truncate">
-                fr_tenant_{selectedSub.slug}
-              </span>
-            </div>
-            <div className="p-2 bg-slate-50 rounded-lg border border-slate-200">
-              <span className="text-slate-400 block font-semibold">Security Encryption</span>
-              <span className="font-mono font-bold text-emerald-700 mt-0.5 block flex items-center gap-1">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                AES-256 Active
-              </span>
-            </div>
-          </div>
-
-          {/* Included Features */}
-          <div className="space-y-1.5">
+          {/* 4. Features Turned On for This Company */}
+          <div className="space-y-2">
             <h4 className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-              Included Features
+              Features Enabled for This Company
             </h4>
-            <div className="grid grid-cols-2 gap-1.5 text-xs text-slate-700">
-              {CANONICAL_MODULES.map((m) => (
-                <div key={m.id} className="flex items-center gap-1.5 text-[11px]">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-slate-700 bg-slate-50/70 p-3.5 rounded-xl border border-slate-200/70">
+              {(selectedSub.enabledModules.length > 0
+                ? selectedSub.enabledModules.map((code) => MODULE_LABELS[code] || code)
+                : CANONICAL_MODULES.map((m) => m.name)
+              ).map((label) => (
+                <div key={label} className="flex items-center gap-1.5 text-[11px] font-medium">
                   <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                  <span className="truncate">{m.name}</span>
+                  <span>{label}</span>
                 </div>
               ))}
             </div>
           </div>
 
-          {/* Action Buttons */}
-          <div className="space-y-2 pt-2 border-t border-slate-100">
-            <div className="grid grid-cols-2 gap-2">
+          {/* 5. Action Buttons */}
+          <div className="space-y-2 pt-3 border-t border-slate-100">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <button
                 onClick={() => {
                   handleRenewNow();
                   setIsInspectorModalOpen(false);
                 }}
-                className="w-full py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold transition-colors flex items-center justify-center space-x-1"
+                className="w-full py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition-colors flex items-center justify-center space-x-1 cursor-pointer"
               >
-                <RefreshCw className="w-3 h-3" />
-                <span>Renew Now</span>
+                <RefreshCw className="w-3.5 h-3.5" />
+                <span>Renew Plan</span>
               </button>
 
               <button
                 onClick={() => {
-                  toast.success(`Contract expiry extended by 1 year for ${selectedSub.companyName}.`);
+                  toast.success(`Plan date extended by 1 year for ${selectedSub.companyName}.`);
                   setIsInspectorModalOpen(false);
                 }}
-                className="w-full py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-bold transition-colors"
+                className="w-full py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition-colors cursor-pointer"
               >
-                Extend Expiry
+                Add 1 Extra Year
               </button>
             </div>
 
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <button
                 onClick={() => {
                   setIsInspectorModalOpen(false);
                   setIsAssignPlanModalOpen(true);
                 }}
-                className="w-full py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 rounded-lg text-xs font-bold transition-colors"
+                className="w-full py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 rounded-xl text-xs font-bold transition-colors cursor-pointer"
               >
                 Change Plan
               </button>
@@ -896,13 +945,13 @@ export const SubscriptionsPage: React.FC = () => {
                   handleToggleSubStatus();
                   setIsInspectorModalOpen(false);
                 }}
-                className={`w-full py-2 rounded-lg text-xs font-bold border transition-colors ${
+                className={`w-full py-2 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
                   selectedSub.status === 'Active'
                     ? 'bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100'
                     : 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
                 }`}
               >
-                {selectedSub.status === 'Active' ? 'Suspend Account' : 'Reactivate'}
+                {selectedSub.status === 'Active' ? 'Mark Inactive' : 'Reactivate'}
               </button>
             </div>
           </div>
@@ -931,7 +980,7 @@ export const SubscriptionsPage: React.FC = () => {
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block font-bold text-slate-700 mb-1">Monthly Price ($) *</label>
               <input
@@ -1038,55 +1087,6 @@ export const SubscriptionsPage: React.FC = () => {
             </button>
           </div>
         </form>
-      </Modal>
-
-      {/* MODAL 3: RENEW SUBSCRIPTION */}
-      <Modal
-        isOpen={isRenewModalOpen}
-        onClose={() => setIsRenewModalOpen(false)}
-        title="Renew Company Subscription"
-      >
-        <div className="space-y-4 text-xs">
-          <p className="text-slate-600">
-            Renew the subscription for <strong>{selectedSub.companyName}</strong> under the{' '}
-            <strong>{selectedSub.planName}</strong> plan.
-          </p>
-
-          <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-1.5">
-            <div className="flex justify-between">
-              <span className="text-slate-500">Current Expiry:</span>
-              <span className="font-semibold text-slate-800">{selectedSub.contractExpiry === 'N/A' ? 'N/A' : formatDisplayDate(selectedSub.contractExpiry, dateFmt)}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-slate-500">New Expiry (After Renewal):</span>
-              <span className="font-bold text-emerald-700">{formatDisplayDate('2028-11-30', dateFmt)}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-slate-500">Renewal Amount:</span>
-              <span className="font-extrabold text-blue-600">{selectedSub.annualCost}</span>
-            </div>
-          </div>
-
-          <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
-            <button
-              type="button"
-              onClick={() => setIsRenewModalOpen(false)}
-              className="px-3.5 py-2 border border-slate-300 text-slate-700 rounded-lg font-bold"
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                handleRenewNow();
-                setIsRenewModalOpen(false);
-              }}
-              className="px-4 py-2 bg-blue-600 text-white rounded-lg font-bold hover:bg-blue-700"
-            >
-              Confirm Renewal
-            </button>
-          </div>
-        </div>
       </Modal>
     </div>
   );

@@ -24,7 +24,7 @@ function OrgHierarchyNode({ node, level }: NodeCardProps) {
     <div className="flex flex-col items-center">
       {/* Node Box */}
       <div
-        className={`w-64 bg-white border rounded-xl shadow-xs p-4 transition-all hover:shadow-md ${
+        className={`w-full max-w-[16rem] bg-white border rounded-xl shadow-xs p-4 transition-all hover:shadow-md ${
           level === 0
             ? 'border-emerald-300 ring-2 ring-emerald-500/10'
             : level === 1

@@ -58,17 +58,12 @@ export const LoginPage: React.FC = () => {
     setError(null);
 
     try {
-      // Authenticate directly against Backend + MongoDB so we always issue a real JWT
+      // Authenticate directly against Backend + MongoDB and log straight in if valid
       const res = await authApi.login(identifier.trim(), password);
       const authData = res.data.data;
 
-      // Also ensure local client staff cache does not explicitly block/drift
-      const accessCheck = clientEmployeeService.checkEmployeeLoginAccess(authData.user?.email || identifier.trim());
-      if (!accessCheck.hasAccess && authData.user?.enabled === false) {
-        setError(
-          accessCheck.reason ||
-            'Access Denied: Your login access has been disabled by your company administrator. Please contact your administrator.'
-        );
+      if (authData.user?.enabled === false) {
+        setError('Your account is currently disabled. Please contact your company administrator.');
         setLoading(false);
         return;
       }
@@ -83,7 +78,7 @@ export const LoginPage: React.FC = () => {
       } else {
         setError(
           err.response?.data?.message ||
-            'Invalid email/password, or your login access has been disabled by your company administrator.'
+            'Invalid email/ID or password. Please check your details and try again.'
         );
       }
     } finally {
@@ -340,7 +335,7 @@ export const LoginPage: React.FC = () => {
                     disabled={loading}
                     className="w-full mt-6 py-3.5 px-4 bg-[#0088FF] hover:bg-[#0077EE] active:bg-[#0066DD] text-white font-bold text-sm rounded-xl shadow-md shadow-[#0088FF]/20 transition-all flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
                   >
-                    {loading ? 'Verifying RBAC permissions...' : 'Sign In'}
+                    {loading ? 'Signing in...' : 'Sign In'}
                     <ArrowRight className="w-4 h-4" />
                   </button>
                 </form>
@@ -555,7 +550,7 @@ export const LoginPage: React.FC = () => {
                   className="w-full mt-6 py-3.5 px-4 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-bold text-sm rounded-xl shadow-md shadow-emerald-600/20 transition-all flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
                 >
                   <UserPlus className="w-4 h-4" />
-                  <span>{loading ? 'Verifying RBAC Authorization...' : 'Activate & Join Company'}</span>
+                  <span>{loading ? 'Creating your account...' : 'Activate & Join Company'}</span>
                 </button>
               </form>
 

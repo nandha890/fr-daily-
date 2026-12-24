@@ -4,18 +4,13 @@ import {
   Users,
   CheckCircle2,
   Clock,
-  Shield,
-  Laptop,
   Building2,
   Lock,
   Search,
-  Plus,
   KeyRound,
-  Mail,
   Download,
   Check,
   X,
-  Sliders,
   ArrowUpDown,
   ArrowUp,
   ArrowDown
@@ -35,7 +30,7 @@ interface UserRecord {
   companyName: string;
   companyId: string;
   lastLogin: string;
-  status: 'Active' | 'Pending' | 'Suspended';
+  status: 'Active' | 'Pending' | 'Inactive';
   employeeId: string;
   timezone: string;
   authMethod: string;
@@ -49,30 +44,12 @@ interface UserRecord {
 
 const mapUserProfileToRecord = (u: UserProfile): UserRecord => {
   const roles = u.roles || [];
-  const primaryRole = roles[0] || 'CLIENT_EMPLOYEE';
-  const isPlatform = roles.some((r) => r.startsWith('FR_'));
-  const isTech = roles.some((r) => r.includes('TECH'));
-  const isClientAdmin = roles.some(
-    (r) => r === 'CLIENT_SUPER_ADMIN' || r === 'CLIENT_ADMIN' || r === 'CLIENT_HR'
-  );
-
-  let userType: UserRecord['userType'] = 'Employee';
-  if (isTech) userType = 'Tech User';
-  else if (isPlatform) userType = 'Platform Admin';
-  else if (isClientAdmin) userType = 'Client Admin';
+  const primaryRole = roles.includes('CLIENT_SUPER_ADMIN')
+    ? 'CLIENT_SUPER_ADMIN'
+    : roles[0] || 'CLIENT_SUPER_ADMIN';
 
   const roleLabels: Record<string, string> = {
-    FR_SUPER_ADMIN: 'Finding Roots Super Admin',
-    FR_TECH_LOGIN: 'Tech Login',
-    FR_ADMIN: 'Platform Admin',
-    FR_HR: 'Platform HR',
     CLIENT_SUPER_ADMIN: 'Client Super Admin',
-    CLIENT_TECH_LOGIN: 'Client Tech Login',
-    CLIENT_ADMIN: 'Client Admin',
-    CLIENT_HR: 'Client HR',
-    CLIENT_RM1: 'Reporting Manager 1',
-    CLIENT_RM2: 'Reporting Manager 2',
-    CLIENT_EMPLOYEE: 'Employee',
   };
 
   const name = u.fullName || u.email.split('@')[0];
@@ -87,32 +64,34 @@ const mapUserProfileToRecord = (u: UserProfile): UserRecord => {
       ? 'Finding Roots Global'
       : (u.tenantId || 'Company').toUpperCase();
 
+  const uniqueSuffix = u.id ? u.id.slice(-6).toUpperCase() : Math.floor(1000 + Math.random() * 9000);
+
   return {
-    id: `USR-${u.id ? u.id.substring(0, 6).toUpperCase() : Math.floor(1000 + Math.random() * 9000)}`,
+    id: `USR-${uniqueSuffix}`,
     name,
     email: u.email,
-    avatarText: initials || 'US',
-    avatarBg: isPlatform ? 'bg-emerald-600' : isTech ? 'bg-purple-600' : 'bg-blue-600',
-    userType,
-    roleName: roleLabels[primaryRole] || primaryRole,
+    avatarText: initials || 'CA',
+    avatarBg: 'bg-blue-600',
+    userType: 'Client Admin',
+    roleName: roleLabels[primaryRole] || 'Client Super Admin',
     companyName: companyDisplay,
     companyId: u.tenantId,
     lastLogin: 'Active recently',
-    status: 'Active',
-    employeeId: u.employeeId || `EMP-${u.id ? u.id.substring(0, 4).toUpperCase() : '001'}`,
+    status: u.enabled === false ? 'Inactive' : 'Active',
+    employeeId: u.employeeId || `EMP-${uniqueSuffix}`,
     timezone: 'UTC+5:30 (IST)',
     authMethod: 'Email + Password',
     mfaMethod: 'Standard Auth',
-    accessScope: isPlatform ? 'Global Platform Full' : `${companyDisplay} Scope`,
+    accessScope: `${companyDisplay} Full Access`,
     database: u.tenantId === 'PLATFORM' ? 'fr_platform (Master)' : `fr_tenant_${u.tenantId}`,
     reportsCount: 0,
     permissions: {
       'Welcome & Announcements': 'Full Access',
-      'Hire & Sourcing': isPlatform || isClientAdmin ? 'Full Access' : 'View Only',
-      'Onboard & Welcome Kit': isPlatform || isClientAdmin ? 'Full Access' : 'View Only',
-      'People Management': isPlatform || isClientAdmin ? 'Full Access' : 'View Only',
+      'Hire & Sourcing': 'Full Access',
+      'Onboard & Welcome Kit': 'Full Access',
+      'People Management': 'Full Access',
       'Attendance & Leaves': 'Full Access',
-      'Performance & OKRs': isPlatform || isClientAdmin ? 'Full Access' : 'View Only',
+      'Performance & OKRs': 'Full Access',
     },
     recentActivity: [
       { action: 'Session authenticated via token', device: 'Web Portal', time: 'Just now' },
@@ -136,14 +115,12 @@ interface RoleMatrixRow {
 }
 
 const INITIAL_ROLE_MATRIX: RoleMatrixRow[] = [
-  { code: 'ROOT-01', name: 'Finding Roots Super Admin', scope: 'All Companies (Full)', canView: true, canCreate: true, canEdit: true, canDelete: true, canApprove: true, canExport: true, userCount: 4 },
-  { code: 'PLT-02', name: 'Platform Administrator', scope: 'System Scope', canView: true, canCreate: true, canEdit: true, canDelete: false, canApprove: true, canExport: true, userCount: 8 },
-  { code: 'TECH-03', name: 'Tech User', scope: 'Read Only Diagnostic', canView: true, canCreate: false, canEdit: true, canDelete: false, canApprove: false, canExport: false, userCount: 24 },
-  { code: 'CLI-01', name: 'Client Super Admin', scope: 'Single Company Full', canView: true, canCreate: true, canEdit: true, canDelete: true, canApprove: true, canExport: true, userCount: 84 },
-  { code: 'CLI-02', name: 'Client Admin / HR', scope: 'Single Company Staff', canView: true, canCreate: true, canEdit: true, canDelete: false, canApprove: true, canExport: true, userCount: 84 },
-  { code: 'MGR-01', name: 'Project Manager', scope: 'Team Scope', canView: true, canCreate: true, canEdit: true, canDelete: false, canApprove: true, canExport: false, userCount: 312 },
-  { code: 'MGR-02', name: 'Reporting Manager', scope: 'Direct Reports', canView: true, canCreate: false, canEdit: true, canDelete: false, canApprove: true, canExport: false, userCount: 410 },
-  { code: 'EMP-01', name: 'Employee', scope: 'Own Data Only', canView: true, canCreate: false, canEdit: false, canDelete: false, canApprove: false, canExport: false, userCount: 3284 },
+  { code: 'LEVEL 1 • ROOT-01', name: 'Finding Roots Super Admin', scope: 'All Companies (Platform Owner)', canView: true, canCreate: true, canEdit: true, canDelete: true, canApprove: true, canExport: true, userCount: 0 },
+  { code: 'LEVEL 2 • CLI-01', name: 'Client Super Admin', scope: 'Company Owner (Full Access)', canView: true, canCreate: true, canEdit: true, canDelete: true, canApprove: true, canExport: true, userCount: 0 },
+  { code: 'LEVEL 3 • HR-01', name: 'HR Manager', scope: 'Company HR & Compliance', canView: true, canCreate: true, canEdit: true, canDelete: false, canApprove: true, canExport: true, userCount: 0 },
+  { code: 'LEVEL 4 • MGR-01', name: 'Manager', scope: 'All Staff & Reporting Managers', canView: true, canCreate: true, canEdit: true, canDelete: false, canApprove: true, canExport: true, userCount: 0 },
+  { code: 'LEVEL 5 • RM-01', name: 'Reporting Manager', scope: 'Direct Team & Staff', canView: true, canCreate: true, canEdit: true, canDelete: false, canApprove: true, canExport: false, userCount: 0 },
+  { code: 'LEVEL 6 • EMP-01', name: 'Employee', scope: 'Own Data & Tasks Only', canView: true, canCreate: true, canEdit: false, canDelete: false, canApprove: false, canExport: false, userCount: 0 },
 ];
 
 export const UsersRbacPage: React.FC = () => {
@@ -154,11 +131,28 @@ export const UsersRbacPage: React.FC = () => {
 
   const [users, setUsers] = useState<UserRecord[]>([]);
   const [selectedUser, setSelectedUser] = useState<UserRecord | null>(null);
-  const [rolesMatrix, setRolesMatrix] = useState<RoleMatrixRow[]>(INITIAL_ROLE_MATRIX);
+  const [rolesMatrix, setRolesMatrix] = useState<RoleMatrixRow[]>(() => {
+    try {
+      const saved = localStorage.getItem('frdaily_platform_role_matrix');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length === INITIAL_ROLE_MATRIX.length) {
+          return parsed;
+        }
+      }
+    } catch {}
+    return INITIAL_ROLE_MATRIX;
+  });
+  const [editingRole, setEditingRole] = useState<RoleMatrixRow | null>(null);
 
   useEffect(() => {
     if (usersResponse?.data?.data) {
-      const mapped = usersResponse.data.data.map(mapUserProfileToRecord);
+      const allUsers = usersResponse.data.data as UserProfile[];
+      // Directory shows only Client Super Admins (exclude client employees, managers, HR, etc.)
+      const clientSuperAdmins = allUsers.filter((u) =>
+        (u.roles || []).includes('CLIENT_SUPER_ADMIN')
+      );
+      const mapped = clientSuperAdmins.map(mapUserProfileToRecord);
       setUsers(mapped);
       if (mapped.length > 0 && !selectedUser) {
         setSelectedUser(mapped[0]);
@@ -167,22 +161,18 @@ export const UsersRbacPage: React.FC = () => {
       setRolesMatrix((prev) =>
         prev.map((row) => {
           let count = 0;
-          if (row.code === 'ROOT-01') {
-            count = mapped.filter((u) => u.roleName.includes('Super Admin') && u.userType === 'Platform Admin').length;
-          } else if (row.code === 'PLT-02') {
-            count = mapped.filter((u) => u.userType === 'Platform Admin' && !u.roleName.includes('Super Admin')).length;
-          } else if (row.code === 'TECH-03') {
-            count = mapped.filter((u) => u.userType === 'Tech User').length;
-          } else if (row.code === 'CLI-01') {
-            count = mapped.filter((u) => u.roleName === 'Client Super Admin').length;
-          } else if (row.code === 'CLI-02') {
-            count = mapped.filter((u) => u.roleName.includes('HR') || u.roleName === 'Client Admin').length;
-          } else if (row.code === 'MGR-01') {
-            count = mapped.filter((u) => u.roleName.includes('Reporting Manager 1')).length;
-          } else if (row.code === 'MGR-02') {
-            count = mapped.filter((u) => u.roleName.includes('Reporting Manager 2')).length;
-          } else if (row.code === 'EMP-01') {
-            count = mapped.filter((u) => u.roleName === 'Employee').length;
+          if (row.code.includes('ROOT-01')) {
+            count = allUsers.filter((u) => (u.roles || []).some((r) => r.startsWith('FR_'))).length;
+          } else if (row.code.includes('CLI-01')) {
+            count = allUsers.filter((u) => (u.roles || []).includes('CLIENT_SUPER_ADMIN')).length;
+          } else if (row.code.includes('HR-01')) {
+            count = allUsers.filter((u) => (u.roles || []).includes('CLIENT_HR')).length;
+          } else if (row.code.includes('MGR-01')) {
+            count = allUsers.filter((u) => (u.roles || []).includes('CLIENT_RM2')).length;
+          } else if (row.code.includes('RM-01')) {
+            count = allUsers.filter((u) => (u.roles || []).includes('CLIENT_RM1')).length;
+          } else if (row.code.includes('EMP-01')) {
+            count = allUsers.filter((u) => (u.roles || []).includes('CLIENT_EMPLOYEE')).length;
           }
           return { ...row, userCount: count };
         })
@@ -191,8 +181,7 @@ export const UsersRbacPage: React.FC = () => {
   }, [usersResponse]);
 
   // Filters & Sorting State
-  const [activeTab, setActiveTab] = useState<'all' | 'platform' | 'tech' | 'clients' | 'matrix'>('all');
-  const [roleFilter, setRoleFilter] = useState('ALL');
+  const [activeTab, setActiveTab] = useState<'all' | 'active' | 'inactive'>('all');
   const [clientFilter, setClientFilter] = useState('ALL');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [searchTerm, setSearchTerm] = useState('');
@@ -209,44 +198,13 @@ export const UsersRbacPage: React.FC = () => {
   };
 
   // Modals state
-  const [isCreateUserModalOpen, setIsCreateUserModalOpen] = useState(false);
-  const [isCreateRoleModalOpen, setIsCreateRoleModalOpen] = useState(false);
-  const [isAssignModalOpen, setIsAssignModalOpen] = useState(false);
   const [isInspectorModalOpen, setIsInspectorModalOpen] = useState(false);
-
-  // New User Form State
-  const [newUserName, setNewUserName] = useState('');
-  const [newUserEmail, setNewUserEmail] = useState('');
-  const [newUserType, setNewUserType] = useState<'Platform Admin' | 'Tech User' | 'Client Admin' | 'Employee'>('Client Admin');
-  const [newUserRole, setNewUserRole] = useState('Client Super Admin');
-  const [newUserCompany, setNewUserCompany] = useState('');
 
   const filteredUsers = users
     .filter((u) => {
       // Tab filter
-      if (activeTab === 'platform' && u.userType !== 'Platform Admin') return false;
-      if (activeTab === 'tech' && u.userType !== 'Tech User' && !u.roleName.toLowerCase().includes('tech')) return false;
-      if (activeTab === 'clients' && u.userType !== 'Client Admin' && !u.roleName.toLowerCase().includes('client')) return false;
-
-      // Role / User Type filter
-      if (roleFilter !== 'ALL') {
-        const rf = roleFilter.toLowerCase();
-        if (rf === 'platform admin') {
-          if (u.userType !== 'Platform Admin') return false;
-        } else if (rf === 'tech' || rf === 'tech user' || rf === 'tech login') {
-          if (u.userType !== 'Tech User' && !u.roleName.toLowerCase().includes('tech')) return false;
-        } else if (rf === 'super admin') {
-          if (!u.roleName.toLowerCase().includes('super admin')) return false;
-        } else if (rf === 'hr') {
-          if (!u.roleName.toLowerCase().includes('hr')) return false;
-        } else if (rf === 'client admin') {
-          if (u.userType !== 'Client Admin' && !u.roleName.toLowerCase().includes('client admin')) return false;
-        } else if (rf === 'employee') {
-          if (u.userType !== 'Employee' && u.roleName.toLowerCase() !== 'employee') return false;
-        } else {
-          if (!u.roleName.toLowerCase().includes(rf) && !u.userType.toLowerCase().includes(rf)) return false;
-        }
-      }
+      if (activeTab === 'active' && u.status !== 'Active') return false;
+      if (activeTab === 'inactive' && u.status !== 'Inactive') return false;
 
       // Company filter
       if (clientFilter !== 'ALL' && u.companyName !== clientFilter) return false;
@@ -288,7 +246,7 @@ export const UsersRbacPage: React.FC = () => {
     setUsers((prev) =>
       prev.map((u) => {
         if (u.id === userId) {
-          const next = u.status === 'Active' ? 'Suspended' : 'Active';
+          const next = u.status === 'Active' ? 'Inactive' : 'Active';
           const updated = { ...u, status: next as any };
           if (selectedUser?.id === userId) {
             setSelectedUser(updated);
@@ -298,53 +256,6 @@ export const UsersRbacPage: React.FC = () => {
         return u;
       })
     );
-  };
-
-  const handleCreateUserSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newUserName || !newUserEmail) return;
-
-    const newId = `USR-0${users.length + 950}`;
-    const initials = newUserName.split(' ').map((n) => n[0]).join('').substring(0, 2).toUpperCase() || 'US';
-
-    const created: UserRecord = {
-      id: newId,
-      name: newUserName,
-      email: newUserEmail,
-      avatarText: initials,
-      avatarBg: 'bg-emerald-600',
-      userType: newUserType,
-      roleName: newUserRole,
-      companyName: newUserCompany,
-      companyId: 'CL-084',
-      lastLogin: 'Just Now',
-      status: 'Active',
-      employeeId: `EMP-${Math.floor(1000 + Math.random() * 9000)}`,
-      timezone: 'UTC+5:30 (IST)',
-      authMethod: 'Email + Password',
-      mfaMethod: 'SMS Phone OTP',
-      accessScope: 'Assigned Role Scope',
-      database: newUserCompany ? `fr_tenant_${newUserCompany.toLowerCase().replace(/\s+/g, '')}` : 'fr_platform',
-      reportsCount: 5,
-      permissions: {
-        'Welcome & Announcements': 'Full Access',
-        'Hire & Sourcing': 'View Only',
-        'Onboard & Welcome Kit': 'Full Access',
-        'People Management': 'Full Access',
-        'Attendance & Leaves': 'Full Access',
-        'Performance & OKRs': 'View Only',
-      },
-      recentActivity: [
-        { action: 'Account created by Super Admin', device: 'Platform Dashboard', time: 'Just now' },
-      ],
-    };
-
-    setUsers([created, ...users]);
-    setSelectedUser(created);
-    setIsCreateUserModalOpen(false);
-    setNewUserName('');
-    setNewUserEmail('');
-    toast.success(`User "${newUserName}" created successfully with role "${newUserRole}"!`);
   };
 
   const handleExportUsers = () => {
@@ -365,17 +276,36 @@ export const UsersRbacPage: React.FC = () => {
     roleCode: string,
     field: 'canView' | 'canCreate' | 'canEdit' | 'canDelete' | 'canApprove' | 'canExport'
   ) => {
-    setRolesMatrix((prev) =>
-      prev.map((r) => {
+    setRolesMatrix((prev) => {
+      const next = prev.map((r) => {
         if (r.code === roleCode) {
           return { ...r, [field]: !r[field] };
         }
         return r;
-      })
-    );
+      });
+      localStorage.setItem('frdaily_platform_role_matrix', JSON.stringify(next));
+      return next;
+    });
+  };
+
+  const handleOpenChangeRules = (role: RoleMatrixRow) => {
+    setEditingRole({ ...role });
+  };
+
+  const handleSaveRoleRules = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingRole) return;
+    setRolesMatrix((prev) => {
+      const next = prev.map((r) => (r.code === editingRole.code ? editingRole : r));
+      localStorage.setItem('frdaily_platform_role_matrix', JSON.stringify(next));
+      return next;
+    });
+    toast.success(`Updated rules for ${editingRole.name}!`);
+    setEditingRole(null);
   };
 
   const handleResetRolesMatrix = () => {
+    localStorage.removeItem('frdaily_platform_role_matrix');
     setRolesMatrix(INITIAL_ROLE_MATRIX);
     toast.success('Role permissions reset to system default!');
   };
@@ -395,10 +325,10 @@ export const UsersRbacPage: React.FC = () => {
 
           <div className="flex items-center space-x-3 mt-1">
             <h2 className="text-xl font-extrabold text-slate-900 tracking-tight">
-              User &amp; Access (RBAC)
+              Client Super Admins (RBAC)
             </h2>
             <span className="text-[10px] bg-blue-50 text-blue-700 font-bold px-2 py-0.5 rounded-full border border-blue-200">
-              Multi-Company
+              Client Owners Only
             </span>
           </div>
         </div>
@@ -411,13 +341,13 @@ export const UsersRbacPage: React.FC = () => {
         </div>
       </div>
 
-      {/* 2. TOP METRIC CARDS (ROW OF 7 CARDS) */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
-        {/* Total Users */}
-        <div className="bg-white p-3 rounded-xl border border-slate-200 shadow-xs">
+      {/* 2. TOP METRIC CARDS (ROW OF 5 ALIGNED CARDS) */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+        {/* Client Super Admins */}
+        <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-xs flex flex-col justify-between">
           <div className="flex items-center justify-between text-slate-400">
-            <span className="text-[10px] uppercase font-bold tracking-wider">Total Users</span>
-            <Users className="w-3.5 h-3.5" />
+            <span className="text-[10px] uppercase font-bold tracking-wider">Client Super Admins</span>
+            <Users className="w-3.5 h-3.5 text-blue-600" />
           </div>
           <div className="mt-1">
             <span className="text-xl font-extrabold text-slate-900">{users.length}</span>
@@ -425,10 +355,10 @@ export const UsersRbacPage: React.FC = () => {
           </div>
         </div>
 
-        {/* Active Users */}
-        <div className="bg-white p-3 rounded-xl border border-slate-200 shadow-xs">
+        {/* Active Super Admins */}
+        <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-xs flex flex-col justify-between">
           <div className="flex items-center justify-between text-emerald-600">
-            <span className="text-[10px] uppercase font-bold tracking-wider">Active Users</span>
+            <span className="text-[10px] uppercase font-bold tracking-wider">Active</span>
             <CheckCircle2 className="w-3.5 h-3.5" />
           </div>
           <div className="mt-1">
@@ -441,8 +371,8 @@ export const UsersRbacPage: React.FC = () => {
           </div>
         </div>
 
-        {/* Pending Invites */}
-        <div className="bg-white p-3 rounded-xl border border-slate-200 shadow-xs">
+        {/* Pending */}
+        <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-xs flex flex-col justify-between">
           <div className="flex items-center justify-between text-amber-600">
             <span className="text-[10px] uppercase font-bold tracking-wider">Pending</span>
             <Clock className="w-3.5 h-3.5" />
@@ -455,57 +385,29 @@ export const UsersRbacPage: React.FC = () => {
           </div>
         </div>
 
-        {/* Platform Admins */}
-        <div className="bg-white p-3 rounded-xl border border-slate-200 shadow-xs">
-          <div className="flex items-center justify-between text-blue-600">
-            <span className="text-[10px] uppercase font-bold tracking-wider">Platform Admins</span>
-            <Shield className="w-3.5 h-3.5" />
-          </div>
-          <div className="mt-1">
-            <span className="text-xl font-extrabold text-slate-900">
-              {users.filter(u => u.userType === 'Platform Admin').length}
-            </span>
-            <span className="text-[10px] text-slate-400 font-bold ml-1">Admin</span>
-          </div>
-        </div>
-
-        {/* Tech Users */}
-        <div className="bg-white p-3 rounded-xl border border-slate-200 shadow-xs">
-          <div className="flex items-center justify-between text-purple-600">
-            <span className="text-[10px] uppercase font-bold tracking-wider">Tech Users</span>
-            <Laptop className="w-3.5 h-3.5" />
-          </div>
-          <div className="mt-1">
-            <span className="text-xl font-extrabold text-slate-900">
-              {users.filter(u => u.userType === 'Tech User').length}
-            </span>
-            <span className="text-[10px] text-slate-400 font-bold ml-1">Tech</span>
-          </div>
-        </div>
-
-        {/* Client Admins */}
-        <div className="bg-white p-3 rounded-xl border border-slate-200 shadow-xs">
+        {/* Client Companies */}
+        <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-xs flex flex-col justify-between">
           <div className="flex items-center justify-between text-emerald-600">
-            <span className="text-[10px] uppercase font-bold tracking-wider">Client Admins</span>
+            <span className="text-[10px] uppercase font-bold tracking-wider">Companies</span>
             <Building2 className="w-3.5 h-3.5" />
           </div>
           <div className="mt-1">
             <span className="text-xl font-extrabold text-slate-900">
-              {users.filter(u => u.userType === 'Client Admin').length}
+              {new Set(users.map(u => u.companyName).filter(Boolean)).size}
             </span>
             <span className="text-[10px] text-slate-400 font-bold ml-1">Orgs</span>
           </div>
         </div>
 
-        {/* Suspended */}
-        <div className="bg-white p-3 rounded-xl border border-slate-200 shadow-xs">
+        {/* Inactive */}
+        <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-xs flex flex-col justify-between">
           <div className="flex items-center justify-between text-rose-600">
-            <span className="text-[10px] uppercase font-bold tracking-wider">Suspended</span>
+            <span className="text-[10px] uppercase font-bold tracking-wider">Inactive</span>
             <Lock className="w-3.5 h-3.5" />
           </div>
           <div className="mt-1">
             <span className="text-xl font-extrabold text-rose-700">
-              {users.filter(u => u.status === 'Suspended').length}
+              {users.filter(u => u.status === 'Inactive').length}
             </span>
             <span className="text-[10px] text-rose-600 font-bold ml-1">Locked</span>
           </div>
@@ -514,11 +416,11 @@ export const UsersRbacPage: React.FC = () => {
 
       {/* 3. ACTION BUTTON BAR */}
       <div className="bg-white p-3 rounded-xl border border-slate-200 flex flex-wrap items-center justify-between gap-3">
-        <div className="relative w-64">
+        <div className="relative w-full sm:w-72">
           <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
           <input
             type="text"
-            placeholder="Search users by name, email, ID..."
+            placeholder="Search super admins by name, email, company..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             className="w-full pl-8 pr-3 py-1.5 text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500"
@@ -527,49 +429,17 @@ export const UsersRbacPage: React.FC = () => {
 
         <div className="flex flex-wrap items-center gap-2">
           <button
-            onClick={() => setIsCreateUserModalOpen(true)}
-            className="inline-flex items-center space-x-1.5 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-lg shadow-xs transition-colors"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>Create User</span>
-          </button>
-
-          <button
-            onClick={() => setIsCreateRoleModalOpen(true)}
-            className="inline-flex items-center space-x-1.5 px-3 py-1.5 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-lg shadow-xs"
-          >
-            <KeyRound className="w-3.5 h-3.5 text-slate-500" />
-            <span>Create Role</span>
-          </button>
-
-          <button
-            onClick={() => setIsAssignModalOpen(true)}
-            className="inline-flex items-center space-x-1.5 px-3 py-1.5 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-lg shadow-xs"
-          >
-            <Sliders className="w-3.5 h-3.5 text-slate-500" />
-            <span>Assign Permissions</span>
-          </button>
-
-          <button
-            onClick={() => setIsCreateUserModalOpen(true)}
-            className="inline-flex items-center space-x-1.5 px-3 py-1.5 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-lg shadow-xs"
-          >
-            <Mail className="w-3.5 h-3.5 text-slate-500" />
-            <span>Invite User</span>
-          </button>
-
-          <button
             onClick={handleExportUsers}
             className="inline-flex items-center space-x-1.5 px-3 py-1.5 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-lg shadow-xs"
           >
             <Download className="w-3.5 h-3.5 text-slate-500" />
-            <span>Export Users</span>
+            <span>Export List</span>
           </button>
         </div>
       </div>
 
       {/* 4. DIRECTORY TABS */}
-      <div className="flex items-center space-x-1 bg-white p-1 rounded-xl border border-slate-200 w-fit text-xs font-bold">
+      <div className="flex flex-wrap items-center gap-1 bg-white p-1 rounded-xl border border-slate-200 w-full sm:w-fit max-w-full text-[11px] sm:text-xs font-bold">
         <button
           onClick={() => setActiveTab('all')}
           className={`px-3 py-1.5 rounded-lg transition-all ${
@@ -578,61 +448,35 @@ export const UsersRbacPage: React.FC = () => {
               : 'text-slate-600 hover:bg-slate-100'
           }`}
         >
-          User Directory ({users.length})
+          All Client Super Admins ({users.length})
         </button>
 
         <button
-          onClick={() => setActiveTab('platform')}
+          onClick={() => setActiveTab('active')}
           className={`px-3 py-1.5 rounded-lg transition-all ${
-            activeTab === 'platform'
+            activeTab === 'active'
               ? 'bg-blue-600 text-white shadow-xs'
               : 'text-slate-600 hover:bg-slate-100'
           }`}
         >
-          Platform Admins ({users.filter((u) => u.userType === 'Platform Admin').length})
+          Active ({users.filter((u) => u.status === 'Active').length})
         </button>
 
         <button
-          onClick={() => setActiveTab('tech')}
+          onClick={() => setActiveTab('inactive')}
           className={`px-3 py-1.5 rounded-lg transition-all ${
-            activeTab === 'tech'
+            activeTab === 'inactive'
               ? 'bg-blue-600 text-white shadow-xs'
               : 'text-slate-600 hover:bg-slate-100'
           }`}
         >
-          Tech Users ({users.filter((u) => u.userType === 'Tech User').length})
-        </button>
-
-        <button
-          onClick={() => setActiveTab('clients')}
-          className={`px-3 py-1.5 rounded-lg transition-all ${
-            activeTab === 'clients'
-              ? 'bg-blue-600 text-white shadow-xs'
-              : 'text-slate-600 hover:bg-slate-100'
-          }`}
-        >
-          Client Administrators ({users.filter((u) => u.userType === 'Client Admin').length})
+          Inactive ({users.filter((u) => u.status === 'Inactive').length})
         </button>
       </div>
 
       {/* 5. FILTER & SORT CONTROLS BAR */}
       <div className="bg-white p-3 rounded-xl border border-slate-200 flex flex-wrap items-center justify-between gap-2.5 text-xs">
         <div className="flex flex-wrap items-center gap-2">
-          {/* Role & Category Filter */}
-          <select
-            value={roleFilter}
-            onChange={(e) => setRoleFilter(e.target.value)}
-            className="px-3 py-1.5 border border-slate-200 rounded-lg bg-white text-slate-700 font-medium focus:outline-none focus:ring-1 focus:ring-blue-500"
-          >
-            <option value="ALL">All Roles &amp; Types</option>
-            <option value="Super Admin">Super Admin</option>
-            <option value="Platform Admin">Platform Admin</option>
-            <option value="Tech User">Tech User</option>
-            <option value="HR">Platform HR</option>
-            <option value="Client Admin">Client Admin</option>
-            <option value="Employee">Employee</option>
-          </select>
-
           {/* Sort By Dropdown */}
           <select
             value={`${sortField}-${sortDirection}`}
@@ -647,7 +491,6 @@ export const UsersRbacPage: React.FC = () => {
             <option value="name-desc">Sort: Name (Z to A)</option>
             <option value="id-asc">Sort: User ID (Ascending)</option>
             <option value="id-desc">Sort: User ID (Descending)</option>
-            <option value="role-asc">Sort: Role (A to Z)</option>
             <option value="company-asc">Sort: Company (A to Z)</option>
             <option value="status-asc">Sort: Status (Active First)</option>
           </select>
@@ -673,14 +516,13 @@ export const UsersRbacPage: React.FC = () => {
             <option value="ALL">All Statuses</option>
             <option value="Active">Active</option>
             <option value="Pending">Pending</option>
-            <option value="Suspended">Suspended</option>
+            <option value="Inactive">Inactive</option>
           </select>
         </div>
 
         <div className="flex items-center space-x-2 text-slate-400 text-[11px]">
           <button
             onClick={() => {
-              setRoleFilter('ALL');
               setClientFilter('ALL');
               setStatusFilter('ALL');
               setSearchTerm('');
@@ -692,7 +534,7 @@ export const UsersRbacPage: React.FC = () => {
             Reset Filters
           </button>
           <span>&bull;</span>
-          <span>Showing {filteredUsers.length} of {users.length} users</span>
+          <span>Showing {filteredUsers.length} of {users.length} client super admins</span>
         </div>
       </div>
 
@@ -863,10 +705,10 @@ export const UsersRbacPage: React.FC = () => {
                             <span>Pending</span>
                           </span>
                         )}
-                        {user.status === 'Suspended' && (
+                        {user.status === 'Inactive' && (
                           <span className="inline-flex items-center space-x-1 text-rose-700 bg-rose-50 px-2 py-0.5 rounded-full border border-rose-200 text-[10px] font-bold">
                             <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
-                            <span>Suspended</span>
+                            <span>Inactive</span>
                           </span>
                         )}
                       </td>
@@ -892,30 +734,9 @@ export const UsersRbacPage: React.FC = () => {
           </table>
         </div>
 
-        {/* Pagination */}
-        <div className="p-3 bg-slate-50/80 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
-          <span>Showing {filteredUsers.length} of {users.length} Users</span>
-          <div className="flex items-center space-x-1">
-            <button className="px-2 py-0.5 rounded border border-slate-200 bg-white text-slate-600 hover:bg-slate-50">
-              &lt;
-            </button>
-            <button className="px-2 py-0.5 rounded border border-blue-500 bg-blue-50 text-blue-700 font-bold">
-              1
-            </button>
-            <button className="px-2 py-0.5 rounded border border-slate-200 bg-white text-slate-600 hover:bg-slate-50">
-              2
-            </button>
-            <button className="px-2 py-0.5 rounded border border-slate-200 bg-white text-slate-600 hover:bg-slate-50">
-              3
-            </button>
-            <span className="px-1 text-slate-400">&hellip;</span>
-            <button className="px-2 py-0.5 rounded border border-slate-200 bg-white text-slate-600 hover:bg-slate-50">
-              84
-            </button>
-            <button className="px-2 py-0.5 rounded border border-slate-200 bg-white text-slate-600 hover:bg-slate-50">
-              &gt;
-            </button>
-          </div>
+        {/* Summary Footer */}
+        <div className="p-3 bg-slate-50/80 border-t border-slate-200 flex items-center justify-between text-xs text-slate-500">
+          <span>Showing {filteredUsers.length} of {users.length} Client Super Admins</span>
         </div>
       </div>
 
@@ -930,12 +751,6 @@ export const UsersRbacPage: React.FC = () => {
           </div>
 
           <div className="flex items-center space-x-2">
-            <button
-              onClick={() => setIsCreateRoleModalOpen(true)}
-              className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-lg text-xs"
-            >
-              + Create Role
-            </button>
             <button
               onClick={handleResetRolesMatrix}
               className="px-3 py-1.5 border border-slate-200 hover:bg-slate-50 text-slate-700 font-semibold rounded-lg text-xs"
@@ -1040,8 +855,9 @@ export const UsersRbacPage: React.FC = () => {
 
                   <td className="px-3 py-3 text-right">
                     <button
-                      onClick={() => toast.info(`Editing permissions for ${role.name}`)}
-                      className="px-2 py-1 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 rounded text-[11px] font-semibold"
+                      type="button"
+                      onClick={() => handleOpenChangeRules(role)}
+                      className="px-3 py-1.5 bg-white hover:bg-blue-50 hover:text-blue-700 hover:border-blue-200 text-slate-700 border border-slate-200 rounded-lg text-[11px] font-semibold whitespace-nowrap transition-colors cursor-pointer"
                     >
                       Change Rules
                     </button>
@@ -1192,12 +1008,12 @@ export const UsersRbacPage: React.FC = () => {
                     handleToggleUserStatus(selectedUser.id);
                   }}
                   className={`flex-1 px-3 py-2 rounded-lg font-bold text-xs shadow-xs text-white transition-colors ${
-                    selectedUser.status === 'Suspended'
+                    selectedUser.status === 'Inactive'
                       ? 'bg-emerald-600 hover:bg-emerald-700'
                       : 'bg-rose-600 hover:bg-rose-700'
                   }`}
                 >
-                  {selectedUser.status === 'Suspended' ? 'Reactivate User Access' : 'Suspend User Access'}
+                  {selectedUser.status === 'Inactive' ? 'Reactivate User Access' : 'Mark User Inactive'}
                 </button>
                 <button
                   type="button"
@@ -1212,194 +1028,77 @@ export const UsersRbacPage: React.FC = () => {
         )}
       </Modal>
 
-      {/* MODAL 1: CREATE USER */}
+      {/* CHANGE ROLE RULES MODAL */}
       <Modal
-        isOpen={isCreateUserModalOpen}
-        onClose={() => setIsCreateUserModalOpen(false)}
-        title="Create New System User"
+        isOpen={Boolean(editingRole)}
+        onClose={() => setEditingRole(null)}
+        title={editingRole ? `Change Rules: ${editingRole.name}` : 'Change Role Rules'}
+        subtitle={editingRole ? editingRole.code : ''}
       >
-        <form onSubmit={handleCreateUserSubmit} className="space-y-4 text-xs">
-          <div>
-            <label className="block font-semibold text-slate-700 mb-1">Full Name *</label>
-            <input
-              type="text"
-              required
-              placeholder="e.g. John Doe"
-              value={newUserName}
-              onChange={(e) => setNewUserName(e.target.value)}
-              className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-1 focus:ring-blue-500"
-            />
-          </div>
-
-          <div>
-            <label className="block font-semibold text-slate-700 mb-1">Email Address *</label>
-            <input
-              type="email"
-              required
-              placeholder="john@company.com"
-              value={newUserEmail}
-              onChange={(e) => setNewUserEmail(e.target.value)}
-              className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-1 focus:ring-blue-500 font-mono"
-            />
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
+        {editingRole && (
+          <form onSubmit={handleSaveRoleRules} className="space-y-4 text-xs">
             <div>
-              <label className="block font-semibold text-slate-700 mb-1">User Category *</label>
-              <select
-                value={newUserType}
-                onChange={(e) => setNewUserType(e.target.value as any)}
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white"
-              >
-                <option value="Client Admin">Client Admin</option>
-                <option value="Platform Admin">Platform Admin</option>
-                <option value="Tech User">Tech User</option>
-                <option value="Employee">Employee</option>
-              </select>
+              <label className="block font-bold text-slate-700 mb-1">Role Access Scope</label>
+              <input
+                type="text"
+                value={editingRole.scope}
+                onChange={(e) => setEditingRole({ ...editingRole, scope: e.target.value })}
+                className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500"
+              />
             </div>
 
             <div>
-              <label className="block font-semibold text-slate-700 mb-1">Assigned Role *</label>
-              <select
-                value={newUserRole}
-                onChange={(e) => setNewUserRole(e.target.value)}
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white"
+              <label className="block font-bold text-slate-700 mb-2">Allowed Actions</label>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                {(
+                  [
+                    { field: 'canView', label: 'View Data' },
+                    { field: 'canCreate', label: 'Create New' },
+                    { field: 'canEdit', label: 'Edit Details' },
+                    { field: 'canDelete', label: 'Delete Records' },
+                    { field: 'canApprove', label: 'Approve Requests' },
+                    { field: 'canExport', label: 'Export Data' },
+                  ] as const
+                ).map((item) => {
+                  const enabled = editingRole[item.field];
+                  return (
+                    <button
+                      key={item.field}
+                      type="button"
+                      onClick={() =>
+                        setEditingRole({ ...editingRole, [item.field]: !enabled })
+                      }
+                      className={`p-2.5 rounded-lg border text-left font-semibold transition-colors cursor-pointer flex items-center justify-between ${
+                        enabled
+                          ? 'bg-emerald-50 border-emerald-300 text-emerald-800'
+                          : 'bg-slate-50 border-slate-200 text-slate-500'
+                      }`}
+                    >
+                      <span>{item.label}</span>
+                      <span>{enabled ? '✓' : '—'}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => setEditingRole(null)}
+                className="px-4 py-2 border border-slate-200 rounded-lg text-slate-700 font-semibold hover:bg-slate-50 cursor-pointer"
               >
-                <option value="Client Super Admin">Client Super Admin</option>
-                <option value="Client Admin / HR">Client Admin / HR</option>
-                <option value="Finding Roots Super Admin">Finding Roots Super Admin</option>
-                <option value="SRE Technical Lead">SRE Technical Lead</option>
-                <option value="Employee">Employee (Staff)</option>
-              </select>
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-lg shadow-xs cursor-pointer"
+              >
+                Save Rules
+              </button>
             </div>
-          </div>
-
-          <div>
-            <label className="block font-semibold text-slate-700 mb-1">Associated Company</label>
-            <input
-              type="text"
-              value={newUserCompany}
-              onChange={(e) => setNewUserCompany(e.target.value)}
-              className="w-full px-3 py-2 border border-slate-300 rounded-lg"
-            />
-          </div>
-
-          <div className="pt-4 border-t border-slate-100 flex justify-end space-x-2">
-            <button
-              type="button"
-              onClick={() => setIsCreateUserModalOpen(false)}
-              className="px-4 py-2 border border-slate-300 text-slate-700 font-semibold rounded-lg"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-lg shadow-sm"
-            >
-              Create Account
-            </button>
-          </div>
-        </form>
-      </Modal>
-
-      {/* MODAL 2: CREATE ROLE */}
-      <Modal
-        isOpen={isCreateRoleModalOpen}
-        onClose={() => setIsCreateRoleModalOpen(false)}
-        title="Create Custom System Role"
-      >
-        <div className="space-y-4 text-xs">
-          <div>
-            <label className="block font-semibold text-slate-700 mb-1">Role Name *</label>
-            <input
-              type="text"
-              defaultValue="Finance Auditor"
-              className="w-full px-3 py-2 border border-slate-300 rounded-lg"
-            />
-          </div>
-          <div>
-            <label className="block font-semibold text-slate-700 mb-1">Role Scope</label>
-            <select className="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white">
-              <option value="single">Single Company Only</option>
-              <option value="global">Platform Wide</option>
-            </select>
-          </div>
-          <div className="space-y-2 pt-1">
-            <span className="block font-semibold text-slate-700">Actions Allowed:</span>
-            <div className="grid grid-cols-3 gap-2">
-              <label className="flex items-center space-x-1.5"><input type="checkbox" defaultChecked /><span>View</span></label>
-              <label className="flex items-center space-x-1.5"><input type="checkbox" /><span>Create</span></label>
-              <label className="flex items-center space-x-1.5"><input type="checkbox" /><span>Edit</span></label>
-              <label className="flex items-center space-x-1.5"><input type="checkbox" /><span>Delete</span></label>
-              <label className="flex items-center space-x-1.5"><input type="checkbox" defaultChecked /><span>Approve</span></label>
-              <label className="flex items-center space-x-1.5"><input type="checkbox" defaultChecked /><span>Export</span></label>
-            </div>
-          </div>
-          <div className="pt-4 border-t border-slate-100 flex justify-end space-x-2">
-            <button
-              onClick={() => setIsCreateRoleModalOpen(false)}
-              className="px-4 py-2 border border-slate-300 text-slate-700 font-semibold rounded-lg"
-            >
-              Cancel
-            </button>
-            <button
-              onClick={() => {
-                toast.success('Custom role created and added to security matrix!');
-                setIsCreateRoleModalOpen(false);
-              }}
-              className="px-4 py-2 bg-blue-600 text-white font-bold rounded-lg shadow-sm"
-            >
-              Save Role
-            </button>
-          </div>
-        </div>
-      </Modal>
-
-      {/* MODAL 3: ASSIGN PERMISSIONS */}
-      <Modal
-        isOpen={isAssignModalOpen}
-        onClose={() => setIsAssignModalOpen(false)}
-        title="Assign Permissions to User"
-      >
-        <div className="space-y-4 text-xs">
-          <p className="text-slate-600">
-            Select a user and choose their new role or permissions.
-          </p>
-          <div>
-            <label className="block font-semibold text-slate-700 mb-1">Select User</label>
-            <select className="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white">
-              {users.map((u) => (
-                <option key={u.id} value={u.id}>{u.name} ({u.email})</option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label className="block font-semibold text-slate-700 mb-1">New Role</label>
-            <select className="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white">
-              <option value="Client Super Admin">Client Super Admin</option>
-              <option value="Client Admin / HR">Client Admin / HR</option>
-              <option value="Reporting Manager">Reporting Manager</option>
-              <option value="Employee">Employee</option>
-            </select>
-          </div>
-          <div className="pt-4 border-t border-slate-100 flex justify-end space-x-2">
-            <button
-              onClick={() => setIsAssignModalOpen(false)}
-              className="px-4 py-2 border border-slate-300 text-slate-700 font-semibold rounded-lg"
-            >
-              Cancel
-            </button>
-            <button
-              onClick={() => {
-                toast.success('Permissions updated for user!');
-                setIsAssignModalOpen(false);
-              }}
-              className="px-4 py-2 bg-blue-600 text-white font-bold rounded-lg shadow-sm"
-            >
-              Apply Permissions
-            </button>
-          </div>
-        </div>
+          </form>
+        )}
       </Modal>
     </div>
   );

@@ -16,6 +16,17 @@ import { FrEmployeeAttendancePage } from './portals/finding-roots/pages/FrEmploy
 import { FrEmployeeManagementPage } from './portals/finding-roots/pages/FrEmployeeManagementPage';
 import { FrEmployeeLeavePage } from './portals/finding-roots/pages/FrEmployeeLeavePage';
 import { FrEmployeeTaskPage } from './portals/finding-roots/pages/FrEmployeeTaskPage';
+import {
+  FrHirePage,
+  FrOnboardPage,
+  FrPayrollPage
+} from './portals/finding-roots/pages/FrTeamOperationsPages';
+import {
+  FrPerformancePage,
+  FrTrainAcceleratePage,
+  FrExitAlumniPage,
+  FrTeamRolesPage
+} from './portals/finding-roots/pages/FrTeamGrowthAccessPages';
 import ClientLayout from './portals/client/ClientLayout';
 import ClientDashboardPage from './portals/client/pages/ClientDashboardPage';
 import ClientHirePage from './portals/client/pages/ClientHirePage';
@@ -74,13 +85,25 @@ export default function App() {
         <Route path="users-rbac" element={<UsersRbacPage />} />
         <Route path="modules-control" element={<WfmsModulesControlPage />} />
         <Route path="wfms-modules" element={<WfmsModulesControlPage />} />
+        <Route path="hire" element={<FrHirePage />} />
+        <Route path="onboard" element={<FrOnboardPage />} />
+        <Route path="onboarding" element={<FrOnboardPage />} />
         <Route path="employees" element={<FrEmployeeDirectoryPage />} />
+        <Route path="people" element={<FrEmployeeDirectoryPage />} />
         <Route path="attendance" element={<FrEmployeeAttendancePage />} />
         <Route path="employee-management" element={<FrEmployeeManagementPage />} />
         <Route path="leaves" element={<FrEmployeeLeavePage />} />
         <Route path="leave-management" element={<FrEmployeeLeavePage />} />
+        <Route path="payroll" element={<FrPayrollPage />} />
+        <Route path="performance" element={<FrPerformancePage />} />
+        <Route path="training" element={<FrTrainAcceleratePage />} />
+        <Route path="train" element={<FrTrainAcceleratePage />} />
         <Route path="tasks" element={<FrEmployeeTaskPage />} />
         <Route path="task-management" element={<FrEmployeeTaskPage />} />
+        <Route path="exit" element={<FrExitAlumniPage />} />
+        <Route path="alumni" element={<FrExitAlumniPage />} />
+        <Route path="team-roles" element={<FrTeamRolesPage />} />
+        <Route path="roles" element={<FrTeamRolesPage />} />
         <Route path="config" element={<MonitoringPage />} />
         <Route path="reports" element={<MonitoringPage />} />
         <Route path="health" element={<TechLoginToolsPage />} />

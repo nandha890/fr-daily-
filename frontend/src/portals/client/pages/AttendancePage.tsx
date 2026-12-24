@@ -1501,12 +1501,12 @@ export default function AttendancePage() {
       {/* 4. INTERACTIVE 3D FLIP CARD REVIEW MODAL                      */}
       {/* ------------------------------------------------------------- */}
       {reviewEmployee && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="w-full max-w-2xl">
+        <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-2.5 sm:p-4">
+          <div className="w-full max-w-2xl my-auto">
             {/* Top Control Bar */}
-            <div className="flex items-center justify-end mb-3 px-1 space-x-2">
+            <div className="flex flex-wrap items-center justify-end gap-2 mb-3 px-1">
               {/* Quick Toggle Pill */}
-              <div className="bg-white/90 p-0.5 rounded-xl shadow-xs flex items-center space-x-1 text-xs">
+              <div className="bg-white/90 p-0.5 rounded-xl shadow-xs flex flex-wrap items-center gap-1 text-[11px] sm:text-xs max-w-full">
                   <button
                     onClick={() => setIsFlipped(false)}
                     className={`px-3 py-1 rounded-lg font-bold transition-all cursor-pointer ${
@@ -1561,7 +1561,7 @@ export default function AttendancePage() {
                 >
                   <div>
                     {/* Header */}
-                    <div className="flex items-center justify-between pb-4 border-b border-slate-100">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-slate-100">
                       <div className="flex items-center space-x-3">
                         <div className="w-12 h-12 rounded-2xl bg-blue-600 text-white font-bold flex items-center justify-center text-lg shadow-md">
                           {reviewEmployee.fullName.charAt(0).toUpperCase()}
@@ -1579,7 +1579,7 @@ export default function AttendancePage() {
                         </div>
                       </div>
 
-                      <div className="text-right">
+                      <div className="sm:text-right">
                         <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
                           <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
                           {reviewedActiveCount > 0 ? 'Working Right Now' : 'Active Staff'}
@@ -1591,7 +1591,7 @@ export default function AttendancePage() {
                     </div>
 
                     {/* Summary Metrics */}
-                    <div className="grid grid-cols-3 gap-3 mt-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-4">
                       <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-200/80 text-center">
                         <span className="text-[11px] font-semibold text-slate-500 block">Nov Shifts</span>
                         <span className="text-2xl font-black text-slate-900 font-mono mt-1 block">
@@ -1658,13 +1658,13 @@ export default function AttendancePage() {
                     WebkitBackfaceVisibility: 'hidden',
                     transform: 'rotateY(180deg)',
                   }}
-                  className="absolute inset-0 w-full h-full bg-white rounded-2xl border border-slate-200 shadow-2xl p-6 flex flex-col justify-between space-y-4"
+                  className="absolute inset-0 w-full h-full bg-white rounded-2xl border border-slate-200 shadow-2xl p-4 sm:p-6 flex flex-col justify-between space-y-3 sm:space-y-4"
                 >
                   <div>
                     {/* Back Header */}
-                    <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100">
                       <div>
-                        <div className="flex items-center space-x-2">
+                        <div className="flex flex-wrap items-center gap-2">
                           <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
                             Day-Wise Logs
                           </span>
@@ -1678,7 +1678,7 @@ export default function AttendancePage() {
                       </div>
 
                       {/* Filter Tabs on Back */}
-                      <div className="flex items-center space-x-1 bg-slate-100 p-1 rounded-lg">
+                      <div className="flex flex-wrap items-center gap-1 bg-slate-100 p-1 rounded-lg w-fit">
                         <button
                           onClick={() => setReviewTab('ALL')}
                           className={`px-2 py-1 rounded text-[11px] font-bold transition-colors cursor-pointer ${

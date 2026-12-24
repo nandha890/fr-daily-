@@ -247,28 +247,37 @@ export default function ClientLayout() {
   return (
     <div className="min-h-screen bg-[#f8fafc] flex flex-col md:flex-row font-sans antialiased text-slate-800">
       {/* Mobile Top Header */}
-      <div className="md:hidden bg-white border-b border-slate-200 px-4 py-3 flex items-center justify-between">
-        <div className="flex items-center space-x-2">
-          <div className="w-7 h-7 rounded-lg bg-emerald-600 flex items-center justify-center text-white">
+      <div className="md:hidden sticky top-0 z-30 bg-white border-b border-slate-200 px-3 sm:px-4 py-2.5 flex items-center justify-between shadow-2xs">
+        <div className="flex items-center space-x-2 min-w-0">
+          <div className="w-7 h-7 rounded-lg bg-emerald-600 flex items-center justify-center text-white shrink-0">
             <Building2 className="w-4 h-4 text-white" />
           </div>
-          <div>
+          <div className="min-w-0">
             <div className="text-xs font-black tracking-tight text-slate-900 leading-tight">FR DAILY</div>
-            <div className="text-[9px] font-medium text-slate-500 leading-tight">Client Portal</div>
+            <div className="text-[9px] font-medium text-slate-500 leading-tight truncate">Client Portal</div>
           </div>
         </div>
         <button
           onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-          className="p-2 rounded-lg text-slate-600 hover:bg-slate-100"
+          className="p-2 rounded-lg text-slate-600 hover:bg-slate-100 shrink-0"
+          aria-label="Toggle Menu"
         >
-          {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
+          {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
         </button>
       </div>
 
+      {/* Mobile Drawer Backdrop */}
+      {mobileMenuOpen && (
+        <div
+          className="fixed inset-0 z-30 bg-slate-900/40 backdrop-blur-[1px] md:hidden"
+          onClick={() => setMobileMenuOpen(false)}
+        />
+      )}
+
       {/* Left Sidebar Navigation */}
       <aside
-        className={`fixed inset-y-0 left-0 z-40 w-60 bg-white border-r border-slate-200 flex flex-col transition-transform duration-200 ease-in-out md:static md:translate-x-0 ${
-          mobileMenuOpen ? 'translate-x-0' : '-translate-x-full'
+        className={`fixed inset-y-0 left-0 z-40 w-60 max-w-[82vw] bg-white border-r border-slate-200 flex flex-col transition-transform duration-200 ease-in-out md:static md:translate-x-0 md:shrink-0 ${
+          mobileMenuOpen ? 'translate-x-0 shadow-2xl' : '-translate-x-full'
         }`}
       >
         {/* Brand Header */}
@@ -339,7 +348,7 @@ export default function ClientLayout() {
       {/* Main Content Area */}
       <main className="flex-1 flex flex-col min-w-0 overflow-y-auto">
         {/* Top Header Bar */}
-        <header className="bg-white border-b border-slate-200 px-6 py-3 flex items-center justify-between sticky top-0 z-20 shadow-xs">
+        <header className="bg-white border-b border-slate-200 px-3 sm:px-6 py-2.5 sm:py-3 flex items-center justify-between gap-2 sticky top-0 z-20 shadow-xs">
           {/* Search Box */}
           <form
             onSubmit={(e) => {
@@ -372,20 +381,20 @@ export default function ClientLayout() {
                 toast.info(`No module matching "${searchQuery}"`);
               }
             }}
-            className="relative w-72 lg:w-80"
+            className="relative flex-1 max-w-[200px] sm:max-w-xs md:w-72 lg:w-80 min-w-0"
           >
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search modules (e.g. leave, hire, tasks)..."
-              className="w-full pl-9 pr-4 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-700 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-blue-500 focus:bg-white transition-all"
+              placeholder="Search modules..."
+              className="w-full pl-9 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-700 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-blue-500 focus:bg-white transition-all"
             />
           </form>
 
           {/* Right Header Controls */}
-          <div className="flex items-center space-x-4">
+          <div className="flex items-center space-x-2 sm:space-x-4 shrink-0">
             {/* Notification Bell with red badge */}
             <button
               type="button"
@@ -442,8 +451,10 @@ export default function ClientLayout() {
         </header>
 
         {/* Content Body */}
-        <div className="p-6 flex-1">
-          <Outlet />
+        <div className="p-3.5 sm:p-5 lg:p-6 flex-1 min-w-0">
+          <div className="max-w-[1600px] w-full mx-auto">
+            <Outlet />
+          </div>
         </div>
       </main>
     </div>

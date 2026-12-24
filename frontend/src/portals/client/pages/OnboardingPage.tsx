@@ -664,8 +664,8 @@ export default function OnboardingPage() {
                   </div>
 
                   {/* Right: Progress Meter & Action Buttons */}
-                  <div className="flex items-center space-x-4 self-end md:self-auto shrink-0">
-                    <div className="text-right min-w-[130px]">
+                  <div className="flex flex-wrap items-center justify-between sm:justify-end gap-3 w-full md:w-auto shrink-0">
+                    <div className="text-left sm:text-right min-w-[120px]">
                       <div className="flex items-center justify-end space-x-1.5">
                         <span className="text-xs font-black text-slate-900 font-mono">
                           {item.progressPercent}%

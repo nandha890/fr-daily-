@@ -48,6 +48,7 @@ export interface FrTask {
   description: string;
   assignedToEmployeeId: string;
   assignedToName: string;
+  assignedBy?: string;
   department: string;
   priority: 'HIGH' | 'MEDIUM' | 'LOW';
   dueDate: string;
@@ -592,8 +593,18 @@ export const frEmployeeService = {
     const nextNum = list.length + 1;
     const pad = nextNum.toString().padStart(3, '0');
 
+    const currentUserName = (() => {
+      try {
+        const u = JSON.parse(localStorage.getItem('frdaily_user') || '{}');
+        return u?.fullName || 'Nandha Super Admin';
+      } catch {
+        return 'Nandha Super Admin';
+      }
+    })();
+
     const newTask: FrTask = {
       ...task,
+      assignedBy: task.assignedBy || currentUserName,
       id: `fr-task-${Date.now()}`,
       taskCode: `TSK-${pad}`,
       createdAt: new Date().toISOString().split('T')[0],
@@ -638,5 +649,414 @@ export const frEmployeeService = {
     localStorage.setItem(TASKS_STORAGE_KEY, JSON.stringify(filtered));
     return true;
   },
+
+  // -------------------------------------------------------------
+  // EXTENDED INTERNAL TEAM MODULES (REAL-TIME SYNCED WITH STAFF)
+  // -------------------------------------------------------------
+  getPositions: (): FrPosition[] => {
+    try {
+      const raw = localStorage.getItem(FR_POSITIONS_KEY);
+      return raw ? JSON.parse(raw) : [];
+    } catch {
+      return [];
+    }
+  },
+  savePositions: (list: FrPosition[]) => {
+    localStorage.setItem(FR_POSITIONS_KEY, JSON.stringify(list));
+  },
+
+  getHiredRecords: (): FrHiredRecord[] => {
+    try {
+      const raw = localStorage.getItem(FR_HIRED_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch {}
+    // Seed hired summary strictly from existing real internal employees
+    const initial: FrHiredRecord[] = frEmployeeService.getEmployees().map((e) => ({
+      id: `HIRE-${e.employeeId}`,
+      employeeId: e.employeeId,
+      name: e.fullName,
+      position: e.designation || e.role,
+      department: e.department,
+      joiningDate: e.joiningDate,
+      manager: 'Nandha Super Admin',
+      phone: e.phone,
+      email: e.email,
+      annualSalary: '₹7,20,000',
+    }));
+    localStorage.setItem(FR_HIRED_KEY, JSON.stringify(initial));
+    return initial;
+  },
+  saveHiredRecords: (list: FrHiredRecord[]) => {
+    localStorage.setItem(FR_HIRED_KEY, JSON.stringify(list));
+  },
+
+  getOnboardingList: (): FrOnboardingItem[] => {
+    const employees = frEmployeeService.getEmployees();
+    let stored: FrOnboardingItem[] = [];
+    try {
+      const raw = localStorage.getItem(FR_ONBOARDING_KEY);
+      if (raw) stored = JSON.parse(raw);
+    } catch {
+      stored = [];
+    }
+
+    const byEmpId = new Map<string, FrOnboardingItem>();
+    for (const item of stored) {
+      byEmpId.set(item.employeeId, item);
+    }
+
+    // Keep onboarding records strictly aligned 1-to-1 with real Finding Roots staff
+    const synced: FrOnboardingItem[] = employees.map((emp) => {
+      const existing = byEmpId.get(emp.employeeId);
+      if (existing) {
+        return {
+          ...existing,
+          employeeName: emp.fullName,
+          department: emp.department,
+          role: emp.designation || emp.role,
+          joiningDate: emp.joiningDate,
+        };
+      }
+      const isExistingVeteran = emp.employeeId === 'FR-002';
+      const base: FrOnboardingItem = {
+        id: `fr-onb-${emp.employeeId}`,
+        employeeId: emp.employeeId,
+        employeeName: emp.fullName,
+        department: emp.department,
+        role: emp.designation || emp.role,
+        joiningDate: emp.joiningDate,
+        kitType: 'Full Office & Tech Pack',
+        welcomeKitIssued: isExistingVeteran,
+        systemAssetIssued: isExistingVeteran,
+        idCardIssued: isExistingVeteran,
+        mandatoryTrainingCompleted: isExistingVeteran,
+        bankDetailsSubmitted: isExistingVeteran,
+        emergencyContactSubmitted: false,
+        progressPercent: isExistingVeteran ? 83 : 0,
+        overallStatus: isExistingVeteran ? 'IN_PROGRESS' : 'NOT_STARTED',
+        updatedAt: new Date().toISOString().split('T')[0],
+      };
+      return base;
+    });
+
+    localStorage.setItem(FR_ONBOARDING_KEY, JSON.stringify(synced));
+    return synced;
+  },
+  saveOnboardingList: (list: FrOnboardingItem[]) => {
+    localStorage.setItem(FR_ONBOARDING_KEY, JSON.stringify(list));
+  },
+
+  getPayrollRecords: (): FrPayrollRecord[] => {
+    try {
+      const raw = localStorage.getItem(FR_PAYROLL_KEY);
+      return raw ? JSON.parse(raw) : [];
+    } catch {
+      return [];
+    }
+  },
+  savePayrollRecords: (list: FrPayrollRecord[]) => {
+    localStorage.setItem(FR_PAYROLL_KEY, JSON.stringify(list));
+  },
+  generateMonthlyPayroll: (payPeriod: string): FrPayrollRecord[] => {
+    const employees = frEmployeeService.getEmployees().filter((e) => e.status !== 'INACTIVE');
+    const attendance = frEmployeeService.getAttendanceRecords();
+    const leaves = frEmployeeService.getLeaves();
+    const existing = frEmployeeService.getPayrollRecords();
+
+    const nextList = [...existing];
+    employees.forEach((emp, idx) => {
+      const alreadyExists = nextList.some(
+        (r) => r.employeeId === emp.employeeId && r.payPeriod.toLowerCase() === payPeriod.toLowerCase()
+      );
+      if (!alreadyExists) {
+        const workedDays = attendance.filter(
+          (a) => a.employeeId === emp.employeeId && (a.status === 'COMPLETED' || a.status === 'LOGGED_IN')
+        ).length;
+        const approvedLeaveDays = leaves
+          .filter((l) => l.employeeId === emp.employeeId && l.status === 'APPROVED')
+          .reduce((sum, l) => sum + (l.daysCount || 0), 0);
+
+        const basicSalary = 40000;
+        const allowances = 15000;
+        const deductions = 4500;
+        const netSalary = basicSalary + allowances - deductions;
+
+        nextList.unshift({
+          id: `fr-pay-${Date.now()}-${idx}`,
+          employeeId: emp.employeeId,
+          employeeName: emp.fullName,
+          department: emp.department,
+          designation: emp.designation || emp.role,
+          payPeriod,
+          payslipNumber: `FR-PAY-${emp.employeeId.replace('FR-', '')}-${String(nextList.length + 1).padStart(3, '0')}`,
+          basicSalary,
+          allowances,
+          deductions,
+          netSalary,
+          workedDays,
+          approvedLeaveDays,
+          paymentStatus: 'PROCESSED',
+          notes: `Synced with ${workedDays} shift(s) and ${approvedLeaveDays} approved leave day(s).`,
+        });
+      }
+    });
+
+    frEmployeeService.savePayrollRecords(nextList);
+    return nextList;
+  },
+
+  getRelationsCases: (): FrRelationCase[] => {
+    try {
+      const raw = localStorage.getItem(FR_RELATIONS_KEY);
+      return raw ? JSON.parse(raw) : [];
+    } catch {
+      return [];
+    }
+  },
+  saveRelationsCases: (list: FrRelationCase[]) => {
+    localStorage.setItem(FR_RELATIONS_KEY, JSON.stringify(list));
+  },
+
+  getPolicies: (): FrHrPolicy[] => {
+    try {
+      const raw = localStorage.getItem(FR_POLICIES_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch {}
+    const defaults: FrHrPolicy[] = [
+      {
+        id: 'fr-pol-1',
+        policyCode: 'FR-POL-01',
+        title: 'Work Hours, Attendance & Location Policy',
+        category: 'WORKPLACE_POLICY',
+        summary: 'Standard 9:00 AM to 6:00 PM daily shift, one login and one logout per day with live work location recorded.',
+        details: 'All Finding Roots internal team members record one shift login and one shift logout per calendar day. Live work location is saved automatically with attendance records.',
+        effectiveDate: '2026-11-01',
+        complianceStatus: 'COMPLIANT',
+        acknowledgedEmployeeIds: ['FR-002'],
+        updatedAt: '2026-11-01',
+      },
+      {
+        id: 'fr-pol-2',
+        policyCode: 'FR-POL-02',
+        title: 'Leave, Paid Time Off & Emergency Leave Rules',
+        category: 'LEAVE_POLICY',
+        summary: 'Clear request and approval guidelines for Casual, Sick, Paid Time Off, and Emergency leaves.',
+        details: 'Employees must submit leave requests in advance where possible. Approved leaves sync automatically with monthly payroll records.',
+        effectiveDate: '2026-11-01',
+        complianceStatus: 'COMPLIANT',
+        acknowledgedEmployeeIds: ['FR-002'],
+        updatedAt: '2026-11-01',
+      },
+    ];
+    localStorage.setItem(FR_POLICIES_KEY, JSON.stringify(defaults));
+    return defaults;
+  },
+  savePolicies: (list: FrHrPolicy[]) => {
+    localStorage.setItem(FR_POLICIES_KEY, JSON.stringify(list));
+  },
+
+  getPerformanceReviews: (): FrPerformanceReview[] => {
+    try {
+      const raw = localStorage.getItem(FR_PERFORMANCE_KEY);
+      return raw ? JSON.parse(raw) : [];
+    } catch {
+      return [];
+    }
+  },
+  savePerformanceReviews: (list: FrPerformanceReview[]) => {
+    localStorage.setItem(FR_PERFORMANCE_KEY, JSON.stringify(list));
+  },
+
+  getTrainingCourses: (): FrTrainingCourse[] => {
+    try {
+      const raw = localStorage.getItem(FR_TRAINING_KEY);
+      return raw ? JSON.parse(raw) : [];
+    } catch {
+      return [];
+    }
+  },
+  saveTrainingCourses: (list: FrTrainingCourse[]) => {
+    localStorage.setItem(FR_TRAINING_KEY, JSON.stringify(list));
+  },
+
+  getExitRecords: (): FrExitRecord[] => {
+    try {
+      const raw = localStorage.getItem(FR_EXIT_KEY);
+      return raw ? JSON.parse(raw) : [];
+    } catch {
+      return [];
+    }
+  },
+  saveExitRecords: (list: FrExitRecord[]) => {
+    localStorage.setItem(FR_EXIT_KEY, JSON.stringify(list));
+  },
+
+  getTeamAccessMap: (): Record<string, FrTeamAccessEntry> => {
+    try {
+      const raw = localStorage.getItem(FR_TEAM_ACCESS_KEY);
+      return raw ? JSON.parse(raw) : {};
+    } catch {
+      return {};
+    }
+  },
+  saveTeamAccessMap: (map: Record<string, FrTeamAccessEntry>) => {
+    localStorage.setItem(FR_TEAM_ACCESS_KEY, JSON.stringify(map));
+  },
 };
+
+export interface FrPosition {
+  id: string;
+  title: string;
+  department: string;
+  openings: number;
+  status: 'Open' | 'Filled';
+  createdAt: string;
+}
+
+export interface FrHiredRecord {
+  id: string;
+  employeeId: string;
+  name: string;
+  position: string;
+  department: string;
+  joiningDate: string;
+  manager: string;
+  phone: string;
+  email: string;
+  annualSalary: string;
+}
+
+export interface FrOnboardingItem {
+  id: string;
+  employeeId: string;
+  employeeName: string;
+  department: string;
+  role: string;
+  joiningDate: string;
+  kitType: string;
+  welcomeKitIssued: boolean;
+  systemAssetIssued: boolean;
+  idCardIssued: boolean;
+  mandatoryTrainingCompleted: boolean;
+  bankDetailsSubmitted: boolean;
+  emergencyContactSubmitted: boolean;
+  progressPercent: number;
+  overallStatus: 'NOT_STARTED' | 'IN_PROGRESS' | 'COMPLETED';
+  updatedAt: string;
+}
+
+export interface FrPayrollRecord {
+  id: string;
+  employeeId: string;
+  employeeName: string;
+  department: string;
+  designation: string;
+  payPeriod: string;
+  payslipNumber: string;
+  basicSalary: number;
+  allowances: number;
+  deductions: number;
+  netSalary: number;
+  workedDays: number;
+  approvedLeaveDays: number;
+  paymentStatus: 'PROCESSED' | 'PAID';
+  paidAt?: string;
+  notes?: string;
+}
+
+export interface FrRelationCase {
+  id: string;
+  caseCode: string;
+  employeeId: string;
+  employeeName: string;
+  department: string;
+  category: string;
+  title: string;
+  description: string;
+  priority: 'HIGH' | 'MEDIUM' | 'LOW';
+  status: 'OPEN' | 'IN_REVIEW' | 'RESOLVED';
+  resolutionNotes?: string;
+  createdAt: string;
+  updatedAt?: string;
+}
+
+export interface FrHrPolicy {
+  id: string;
+  policyCode: string;
+  title: string;
+  category: string;
+  summary: string;
+  details: string;
+  effectiveDate: string;
+  complianceStatus: 'COMPLIANT' | 'REVIEW_DUE';
+  acknowledgedEmployeeIds: string[];
+  updatedAt: string;
+}
+
+export interface FrPerformanceReview {
+  id: string;
+  employeeId: string;
+  employeeName: string;
+  department: string;
+  role: string;
+  cycle: string;
+  score: string;
+  status: 'Pending Review' | 'Completed';
+  promotionStatus?: string;
+  feedback?: string;
+  updatedAt: string;
+}
+
+export interface FrTrainingCourse {
+  id: string;
+  title: string;
+  category: string;
+  duration: string;
+  description: string;
+  courseUrl?: string | null;
+  attachments?: any[];
+  enrolledEmployeeIds: string[];
+  progress: number;
+  status: 'Active' | 'Completed';
+  createdAt: string;
+}
+
+export interface FrExitRecord {
+  id: string;
+  employeeId: string;
+  name: string;
+  role: string;
+  department: string;
+  resignationDate: string;
+  lastWorkingDay: string;
+  reason: string;
+  assetReturned: boolean;
+  duesCleared: boolean;
+  handoverDone: boolean;
+  relievingLetterIssued: boolean;
+  status: 'Serving Notice' | 'Completed';
+}
+
+export interface FrTeamAccessEntry {
+  loginAccess: boolean;
+  permissions: string[];
+  updatedAt: string;
+}
+
+const FR_POSITIONS_KEY = 'frdaily_fr_positions';
+const FR_HIRED_KEY = 'frdaily_fr_hired';
+const FR_ONBOARDING_KEY = 'frdaily_fr_onboarding';
+const FR_PAYROLL_KEY = 'frdaily_fr_payroll';
+const FR_RELATIONS_KEY = 'frdaily_fr_relations';
+const FR_POLICIES_KEY = 'frdaily_fr_policies';
+const FR_PERFORMANCE_KEY = 'frdaily_fr_performance';
+const FR_TRAINING_KEY = 'frdaily_fr_training';
+const FR_EXIT_KEY = 'frdaily_fr_exit';
+const FR_TEAM_ACCESS_KEY = 'frdaily_fr_team_access';
 

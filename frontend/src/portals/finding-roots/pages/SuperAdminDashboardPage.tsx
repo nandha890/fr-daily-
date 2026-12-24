@@ -1,317 +1,478 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { platformApi, ClientOrganization } from '../../../services/api';
 import {
-  CreditCard,
-  ShieldCheck,
   Plus,
-  Search,
-  Layers,
-  UserPlus,
-  LayoutDashboard,
-  ClipboardList,
-  Award,
-  Users,
-  CalendarCheck,
-  GraduationCap,
-  TrendingUp,
-  LogOut,
-  ArrowRight
+  Sparkles,
+  Megaphone,
+  Trash2,
+  CreditCard,
+  PieChart as PieChartIcon,
+  ArrowUpRight,
+  ListTodo
 } from 'lucide-react';
+import { platformApi, ClientOrganization, SubscriptionPlan, ensurePlatformSession } from '../../../services/api';
+import { frEmployeeService } from '../../../services/frEmployeeService';
 import { Modal } from '../../../components/common/Modal';
 import { toast } from '../../../components/common/Toast';
+import { formatDateWithWeekday, formatDisplayDate, useDateFormat } from '../../../utils/dateFormat';
 
-interface ClientFleetItem {
+const isItCompany = (industry?: string, name?: string): boolean => {
+  const text = `${industry || ''} ${name || ''}`.toLowerCase();
+  return /\b(it|software|tech|technology|saas|cloud|ai|data|cyber|digital|web|app|computing|telecom)\b/.test(text);
+};
+
+const IT_PALETTE = [
+  { solid: '#4f46e5', start: '#6366f1', end: '#4338ca' },
+  { solid: '#2563eb', start: '#3b82f6', end: '#1d4ed8' },
+  { solid: '#0284c7', start: '#0ea5e9', end: '#0369a1' },
+  { solid: '#7c3aed', start: '#8b5cf6', end: '#6d28d9' },
+];
+
+const NON_IT_PALETTE = [
+  { solid: '#059669', start: '#10b981', end: '#047857' },
+  { solid: '#0d9488', start: '#14b8a6', end: '#0f766e' },
+  { solid: '#d97706', start: '#f59e0b', end: '#b45309' },
+  { solid: '#e11d48', start: '#f43f5e', end: '#be123c' },
+  { solid: '#65a30d', start: '#84cc16', end: '#4d7c0f' },
+];
+
+const polarToCartesian = (cx: number, cy: number, r: number, angleDeg: number) => {
+  const rad = ((angleDeg - 90) * Math.PI) / 180;
+  return { x: cx + r * Math.cos(rad), y: cy + r * Math.sin(rad) };
+};
+
+const describeDonutWedge = (
+  cx: number,
+  cy: number,
+  innerR: number,
+  outerR: number,
+  startAngle: number,
+  endAngle: number
+) => {
+  const startOuter = polarToCartesian(cx, cy, outerR, endAngle);
+  const endOuter = polarToCartesian(cx, cy, outerR, startAngle);
+  const startInner = polarToCartesian(cx, cy, innerR, endAngle);
+  const endInner = polarToCartesian(cx, cy, innerR, startAngle);
+  const largeArcFlag = endAngle - startAngle <= 180 ? '0' : '1';
+  return [
+    'M', startOuter.x, startOuter.y,
+    'A', outerR, outerR, 0, largeArcFlag, 0, endOuter.x, endOuter.y,
+    'L', endInner.x, endInner.y,
+    'A', innerR, innerR, 0, largeArcFlag, 1, startInner.x, startInner.y,
+    'Z',
+  ].join(' ');
+};
+
+interface FrAnnouncement {
   id: string;
-  slug?: string;
-  name: string;
-  domain: string;
-  logoColor: string;
-  adminName: string;
-  workforceCount: number;
-  plan: 'Enterprise Plus' | 'Premium' | 'Essential';
-  status: 'Active' | 'Expiring' | 'Upgrade Pending' | 'Suspended';
-  expiringInDays?: number;
+  title: string;
+  message: string;
+  audience: string;
+  postedBy: string;
+  date: string;
 }
 
-interface ModuleControlItem {
-  id: string;
-  name: string;
-  description: string;
-  planAvailability: string;
-  colorBg: string;
-  colorText: string;
-  icon: React.ElementType;
-  enabled: boolean;
-}
+const FR_ANNOUNCEMENTS_KEY = 'frdaily_finding_roots_announcements';
+
+const DEFAULT_FR_ANNOUNCEMENTS: FrAnnouncement[] = [
+  {
+    id: 'fr-ann-1',
+    title: 'Weekly Team Meeting on Friday',
+    message: 'All Finding Roots staff will meet on Friday at 4:00 PM to check client updates and weekly work.',
+    audience: 'All Finding Roots Staff',
+    postedBy: 'Nandha',
+    date: new Date().toISOString().split('T')[0],
+  },
+  {
+    id: 'fr-ann-2',
+    title: 'Mark Daily Attendance',
+    message: 'Please mark your attendance when you start work and update your tasks before you leave.',
+    audience: 'All Team Members',
+    postedBy: 'HR Team',
+    date: new Date().toISOString().split('T')[0],
+  },
+];
 
 export const SuperAdminDashboardPage: React.FC = () => {
-  const { data: clientsResponse, isLoading: clientsLoading, refetch: refetchClients } = useQuery({
-    queryKey: ['platform-clients'],
-    queryFn: () => platformApi.listClients(),
-  });
+  const dateFmt = useDateFormat();
+  const [currentTime, setCurrentTime] = useState(new Date());
 
-  const { data: statsResponse } = useQuery({
-    queryKey: ['platform-monitoring-stats'],
-    queryFn: () => platformApi.getMonitoringStats(),
-  });
+  useEffect(() => {
+    const timer = setInterval(() => setCurrentTime(new Date()), 1000);
+    return () => clearInterval(timer);
+  }, []);
 
-  const rawClients = clientsResponse?.data?.data || [];
-  const stats = statsResponse?.data?.data;
-
-  const mapClientToFleet = (org: ClientOrganization): ClientFleetItem => {
-    const planName = org.planCode === 'FR_DAILY_ESSENTIAL' ? 'Essential' : org.planCode === 'FR_DAILY_PREMIUM' ? 'Enterprise Plus' : 'Premium';
-    return {
-      id: org.slug ? org.slug.toUpperCase() : org.id,
-      slug: org.slug || org.id,
-      name: org.name,
-      domain: `${org.slug || 'company'}.com`,
-      logoColor: 'bg-emerald-600',
-      adminName: 'Primary Admin',
-      workforceCount: org.employeeCount || 0,
-      plan: planName as any,
-      status: org.status === 'ACTIVE' ? 'Active' : 'Suspended',
-    };
-  };
-
-  const clients: ClientFleetItem[] = rawClients.map(mapClientToFleet);
-
-  const [modulesState, setModulesState] = useState<Record<string, boolean>>({
-    welcome: true,
-    hire: true,
-    onboard: true,
-    performance: true,
-    people: true,
-    attendance: true,
-    train: true,
-    progress: true,
-    exit: true,
-  });
-
-  const handleToggleModule = (modId: string) => {
-    setModulesState(prev => ({
-      ...prev,
-      [modId]: !prev[modId],
-    }));
-  };
-
-  const modules: ModuleControlItem[] = [
-    {
-      id: 'welcome',
-      name: 'Welcome & Dashboard',
-      description: 'Company home page, announcements, and quick tools.',
-      planAvailability: 'Included in all plans',
-      colorBg: 'bg-blue-50',
-      colorText: 'text-blue-600',
-      icon: LayoutDashboard,
-      enabled: modulesState.welcome,
-    },
-    {
-      id: 'hire',
-      name: 'Hiring & Jobs',
-      description: 'Post job openings, track candidates, and plan interviews.',
-      planAvailability: 'Growth & Enterprise plans',
-      colorBg: 'bg-emerald-50',
-      colorText: 'text-emerald-600',
-      icon: UserPlus,
-      enabled: modulesState.hire,
-    },
-    {
-      id: 'onboard',
-      name: 'New Hire Onboarding',
-      description: 'Employee welcome paperwork, documents, and first-day setup.',
-      planAvailability: 'Growth & Enterprise plans',
-      colorBg: 'bg-purple-50',
-      colorText: 'text-purple-600',
-      icon: ClipboardList,
-      enabled: modulesState.onboard,
-    },
-    {
-      id: 'performance',
-      name: 'Performance & Reviews',
-      description: 'Set employee goals, quarterly reviews, and track progress.',
-      planAvailability: 'Growth & Enterprise plans',
-      colorBg: 'bg-amber-50',
-      colorText: 'text-amber-600',
-      icon: Award,
-      enabled: modulesState.performance,
-    },
-    {
-      id: 'people',
-      name: 'People Directory',
-      description: 'Employee profiles, work contacts, and company organization chart.',
-      planAvailability: 'Included in all plans',
-      colorBg: 'bg-indigo-50',
-      colorText: 'text-indigo-600',
-      icon: Users,
-      enabled: modulesState.people,
-    },
-    {
-      id: 'attendance',
-      name: 'Attendance & Shifts',
-      description: 'Daily check-in and check-out, working hours, and time off.',
-      planAvailability: 'Included in all plans',
-      colorBg: 'bg-teal-50',
-      colorText: 'text-teal-600',
-      icon: CalendarCheck,
-      enabled: modulesState.attendance,
-    },
-    {
-      id: 'train',
-      name: 'Training & Courses',
-      description: 'Assign learning materials and track skill certifications.',
-      planAvailability: 'Enterprise plan only',
-      colorBg: 'bg-rose-50',
-      colorText: 'text-rose-600',
-      icon: GraduationCap,
-      enabled: modulesState.train,
-    },
-    {
-      id: 'progress',
-      name: 'Career Growth',
-      description: 'Career path planning, promotions, and milestone tracking.',
-      planAvailability: 'Enterprise plan only',
-      colorBg: 'bg-cyan-50',
-      colorText: 'text-cyan-600',
-      icon: TrendingUp,
-      enabled: modulesState.progress,
-    },
-    {
-      id: 'exit',
-      name: 'Exit & Offboarding',
-      description: 'Clearance checklist, asset return, and alumni contact records.',
-      planAvailability: 'Enterprise plan only',
-      colorBg: 'bg-slate-100',
-      colorText: 'text-slate-700',
-      icon: LogOut,
-      enabled: modulesState.exit,
-    },
-  ];
-
-  const activeModulesCount = Object.values(modulesState).filter(Boolean).length;
-
-  const [planFilter, setPlanFilter] = useState('ALL');
-  const [statusFilter, setStatusFilter] = useState('ALL');
-  const [searchTerm, setSearchTerm] = useState('');
-
-  // Modals state
-  const [isAddClientModalOpen, setIsAddClientModalOpen] = useState(false);
-  const [isCreatePlanModalOpen, setIsCreatePlanModalOpen] = useState(false);
-  const [isCreateAdminModalOpen, setIsCreateAdminModalOpen] = useState(false);
-  const [newClientName, setNewClientName] = useState('');
-  const [newClientDomain, setNewClientDomain] = useState('');
-  const [newClientAdmin, setNewClientAdmin] = useState('');
-  const [newClientPlan, setNewClientPlan] = useState<'Enterprise Plus' | 'Premium' | 'Essential'>('Enterprise Plus');
-
-
-  // Toggle Client Status (Suspend / Reactivate)
-  const handleToggleClientStatus = async (client: ClientFleetItem) => {
-    const nextStatus = client.status === 'Suspended' ? 'ACTIVE' : 'SUSPENDED';
+  const ownerUser = useMemo(() => {
     try {
-      await platformApi.updateClientStatus(client.slug || client.id.toLowerCase(), nextStatus);
-      await refetchClients();
-      toast.success(`Client status updated to ${nextStatus}!`);
+      const raw = localStorage.getItem('frdaily_user');
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  }, []);
+
+  const ownerFirstName = (ownerUser?.fullName || 'Nandha').split(' ')[0] || 'Nandha';
+
+  const callWithPlatformSession = async <T,>(requestFn: () => Promise<T>): Promise<T> => {
+    await ensurePlatformSession(false);
+    try {
+      return await requestFn();
     } catch (err: any) {
-      toast.error('Failed to update status: ' + (err.response?.data?.message || err.message));
+      const code = err?.response?.status;
+      if (code === 401 || code === 403) {
+        await ensurePlatformSession(true);
+        return await requestFn();
+      }
+      throw err;
     }
   };
 
-  // Add Client Submission
+  // Live Platform Queries
+  const {
+    data: clientsResponse,
+    isLoading: clientsLoading,
+    isError: clientsError,
+    refetch: refetchClients,
+  } = useQuery({
+    queryKey: ['platform-clients'],
+    queryFn: () => callWithPlatformSession(() => platformApi.listClients()),
+    retry: 2,
+    retryDelay: 1200,
+  });
+
+  const { data: statsResponse, refetch: refetchStats } = useQuery({
+    queryKey: ['platform-monitoring-stats'],
+    queryFn: () => callWithPlatformSession(() => platformApi.getMonitoringStats()),
+    retry: 2,
+    retryDelay: 1200,
+  });
+
+  const { data: plansResponse, refetch: refetchPlans } = useQuery({
+    queryKey: ['platform-plans'],
+    queryFn: () => callWithPlatformSession(() => platformApi.listPlans()),
+    retry: 2,
+    retryDelay: 1200,
+  });
+
+  const clients: ClientOrganization[] = Array.isArray(clientsResponse?.data?.data)
+    ? clientsResponse.data.data
+    : [];
+  const stats = statsResponse?.data?.data;
+  const plans: SubscriptionPlan[] = Array.isArray(plansResponse?.data?.data)
+    ? plansResponse.data.data
+    : [];
+
+  const [hoveredSlice, setHoveredSlice] = useState<string | null>(null);
+
+  // Team Finding Roots Announcements State
+  const [announcements, setAnnouncements] = useState<FrAnnouncement[]>(() => {
+    try {
+      const saved = localStorage.getItem(FR_ANNOUNCEMENTS_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch {}
+    localStorage.setItem(FR_ANNOUNCEMENTS_KEY, JSON.stringify(DEFAULT_FR_ANNOUNCEMENTS));
+    return DEFAULT_FR_ANNOUNCEMENTS;
+  });
+  const [isAddAnnouncementOpen, setIsAddAnnouncementOpen] = useState(false);
+  const [annTitle, setAnnTitle] = useState('');
+  const [annMessage, setAnnMessage] = useState('');
+  const [annAudience, setAnnAudience] = useState('All Finding Roots Staff');
+
+  const handleCreateAnnouncement = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!annTitle.trim() || !annMessage.trim()) return;
+    const item: FrAnnouncement = {
+      id: `fr-ann-${Date.now()}`,
+      title: annTitle.trim(),
+      message: annMessage.trim(),
+      audience: annAudience,
+      postedBy: ownerFirstName,
+      date: new Date().toISOString().split('T')[0],
+    };
+    const updated = [item, ...announcements];
+    setAnnouncements(updated);
+    localStorage.setItem(FR_ANNOUNCEMENTS_KEY, JSON.stringify(updated));
+    setAnnTitle('');
+    setAnnMessage('');
+    setIsAddAnnouncementOpen(false);
+    toast.success('Announcement posted for Team Finding Roots!');
+  };
+
+  const handleDeleteAnnouncement = (id: string) => {
+    const updated = announcements.filter((a) => a.id !== id);
+    setAnnouncements(updated);
+    localStorage.setItem(FR_ANNOUNCEMENTS_KEY, JSON.stringify(updated));
+    toast.success('Announcement removed.');
+  };
+
+  // Internal Finding Roots Team Summary & Task Matrix
+  const internalTeam = useMemo(() => {
+    const staff = frEmployeeService.getEmployees();
+    const leaves = frEmployeeService.getLeaves();
+    const attendance = frEmployeeService.getAttendanceRecords();
+    const tasks = frEmployeeService.getTasks();
+    const todayStr = new Date().toISOString().split('T')[0];
+    const presentToday = attendance.filter(
+      (a) => a.date === todayStr && (a.status === 'LOGGED_IN' || a.status === 'COMPLETED')
+    ).length;
+    const pendingLeaves = leaves.filter((l) => l.status === 'PENDING').length;
+
+    const todoTotal = tasks.filter((t) => t.status === 'PENDING').length;
+    const workingTotal = tasks.filter((t) => t.status === 'IN_PROGRESS').length;
+    const doneTotal = tasks.filter((t) => t.status === 'COMPLETED').length;
+
+    const taskMatrix = staff.map((emp) => {
+      const empTasks = tasks.filter(
+        (t) =>
+          t.assignedToEmployeeId === emp.employeeId ||
+          t.assignedToName.toLowerCase() === emp.fullName.toLowerCase()
+      );
+      const todo = empTasks.filter((t) => t.status === 'PENDING').length;
+      const working = empTasks.filter((t) => t.status === 'IN_PROGRESS').length;
+      const done = empTasks.filter((t) => t.status === 'COMPLETED').length;
+      const urgent = empTasks.filter((t) => t.status !== 'COMPLETED' && t.priority === 'HIGH').length;
+      const total = empTasks.length;
+      const pct = total > 0 ? Math.round((done / total) * 100) : 0;
+      return {
+        id: emp.id,
+        employeeId: emp.employeeId,
+        fullName: emp.fullName,
+        designation: emp.designation,
+        todo,
+        working,
+        done,
+        urgent,
+        total,
+        pct,
+      };
+    });
+
+    return {
+      staffCount: staff.length,
+      presentToday,
+      pendingLeaves,
+      todoTotal,
+      workingTotal,
+      doneTotal,
+      taskMatrix,
+    };
+  }, []);
+
+  // Add New Client Modal
+  const [isAddClientOpen, setIsAddClientOpen] = useState(false);
+  const [newClientName, setNewClientName] = useState('');
+  const [newClientAdmin, setNewClientAdmin] = useState('');
+  const [newClientEmail, setNewClientEmail] = useState('');
+  const [newClientIndustry, setNewClientIndustry] = useState('IT & Software');
+  const [newClientPlan, setNewClientPlan] = useState<'FR_DAILY_PREMIUM' | 'FR_DAILY_CORE' | 'FR_DAILY_ESSENTIAL'>('FR_DAILY_PREMIUM');
+  const [submitting, setSubmitting] = useState(false);
+
   const handleAddClientSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newClientName) return;
+    if (!newClientName.trim()) return;
+    setSubmitting(true);
     try {
       const slug = newClientName.toLowerCase().replace(/[^a-z0-9]/g, '');
-      const planCode =
-        newClientPlan === 'Essential'
-          ? 'FR_DAILY_ESSENTIAL'
-          : newClientPlan === 'Premium'
-          ? 'FR_DAILY_CORE'
-          : 'FR_DAILY_PREMIUM';
-
       await platformApi.createClient({
-        name: newClientName,
-        slug: slug,
-        contactEmail: `admin@${slug}.com`,
+        name: newClientName.trim(),
+        slug,
+        contactEmail: newClientEmail.trim() || `admin@${slug}.com`,
         contactPhone: '+919000000000',
-        planCode: planCode,
-        initialAdminName: newClientAdmin || 'Administrator',
+        industry: newClientIndustry,
+        planCode: newClientPlan,
+        initialAdminName: newClientAdmin.trim() || 'Client Admin',
         initialAdminPassword: 'Client@12345',
       });
-
       await refetchClients();
-      setIsAddClientModalOpen(false);
+      setIsAddClientOpen(false);
       setNewClientName('');
-      setNewClientDomain('');
       setNewClientAdmin('');
-      toast.success(`Client ${newClientName} onboarded and database provisioned!`);
+      setNewClientEmail('');
+      toast.success(`${newClientName.trim()} added!`);
     } catch (err: any) {
-      toast.error('Failed to onboard client: ' + (err.response?.data?.message || err.message));
+      toast.error('Could not add client: ' + (err.response?.data?.message || err.message));
+    } finally {
+      setSubmitting(false);
     }
   };
 
-  const filteredClients = clients.filter((c) => {
-    const matchPlan = planFilter === 'ALL' || c.plan === planFilter;
-    const matchStatus = statusFilter === 'ALL' || c.status.toLowerCase().includes(statusFilter.toLowerCase());
-    const matchSearch =
-      c.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      c.adminName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      c.id.toLowerCase().includes(searchTerm.toLowerCase());
-    return matchPlan && matchStatus && matchSearch;
-  });
+  const activeClientsCount = stats?.activeClients ?? clients.filter((c) => c.status === 'ACTIVE').length;
+  const totalClientsCount = stats?.totalClients ?? clients.length;
+  const totalUsersCount = stats?.totalUsersAcrossPlatform ?? 0;
+
+  const [hoveredPlan, setHoveredPlan] = useState<string | null>(null);
+
+  const planBreakdown = useMemo(() => {
+    const basePlans =
+      plans.length > 0
+        ? plans
+        : [
+            { id: '1', planCode: 'FR_DAILY_ESSENTIAL', name: 'FR DAILY Essential', priceMonthly: 49, priceYearly: 490, maxEmployees: 50, description: '', includedModules: [], active: true },
+            { id: '2', planCode: 'FR_DAILY_CORE', name: 'FR DAILY Core', priceMonthly: 149, priceYearly: 1490, maxEmployees: 250, description: '', includedModules: [], active: true },
+            { id: '3', planCode: 'FR_DAILY_PREMIUM', name: 'FR DAILY Premium', priceMonthly: 299, priceYearly: 2990, maxEmployees: 1000, description: '', includedModules: [], active: true },
+          ];
+    const sorted = [...basePlans].sort((a, b) => (a.maxEmployees || 0) - (b.maxEmployees || 0));
+    return sorted.map((p) => {
+      const count = clients.filter((c) => c.planCode === p.planCode && c.status === 'ACTIVE').length;
+      const share = clients.length > 0 ? Math.round((count / clients.length) * 100) : 0;
+      const shortName =
+        p.planCode === 'FR_DAILY_ESSENTIAL'
+          ? 'Essential'
+          : p.planCode === 'FR_DAILY_CORE'
+          ? 'Core'
+          : p.planCode === 'FR_DAILY_PREMIUM'
+          ? 'Premium'
+          : p.name.replace('FR DAILY ', '');
+      const barGradient =
+        p.planCode === 'FR_DAILY_ESSENTIAL'
+          ? 'from-sky-400 to-blue-600 shadow-sky-500/20'
+          : p.planCode === 'FR_DAILY_CORE'
+          ? 'from-indigo-400 to-indigo-600 shadow-indigo-500/20'
+          : 'from-emerald-400 to-teal-600 shadow-emerald-500/20';
+      const dotColor =
+        p.planCode === 'FR_DAILY_ESSENTIAL'
+          ? 'bg-blue-500'
+          : p.planCode === 'FR_DAILY_CORE'
+          ? 'bg-indigo-500'
+          : 'bg-emerald-500';
+      return { ...p, shortName, companyCount: count, share, barGradient, dotColor };
+    });
+  }, [plans, clients]);
+
+  const maxPlanCount = Math.max(1, ...planBreakdown.map((p) => p.companyCount));
+
+  const clientStats = useMemo(() => {
+    const typeMap = new Map<string, { label: string; isIt: boolean; count: number; staff: number }>();
+
+    clients.forEach((c) => {
+      const it = isItCompany(c.industry, c.name);
+      const label = (c.industry || '').trim() || (it ? 'IT & Software' : 'General Business');
+      const existing = typeMap.get(label);
+      if (existing) {
+        existing.count += 1;
+        existing.staff += c.employeeCount || 0;
+      } else {
+        typeMap.set(label, { label, isIt: it, count: 1, staff: c.employeeCount || 0 });
+      }
+    });
+
+    const total = clients.length || 0;
+    let itColorIdx = 0;
+    let nonItColorIdx = 0;
+    const typeSlices = Array.from(typeMap.values())
+      .sort((a, b) => b.count - a.count)
+      .map((item) => {
+        const pal = item.isIt
+          ? IT_PALETTE[itColorIdx++ % IT_PALETTE.length]
+          : NON_IT_PALETTE[nonItColorIdx++ % NON_IT_PALETTE.length];
+        return {
+          key: item.label,
+          label: item.label,
+          isIt: item.isIt,
+          count: item.count,
+          staff: item.staff,
+          pct: total > 0 ? Math.round((item.count / total) * 100) : 0,
+          color: pal.solid,
+          gradStart: pal.start,
+          gradEnd: pal.end,
+        };
+      });
+
+    return {
+      total,
+      totalStaff: clients.reduce((s, c) => s + (c.employeeCount || 0), 0),
+      typeSlices,
+    };
+  }, [clients]);
+
+  const activePieSlices = useMemo(() => {
+    const base = clientStats.typeSlices;
+    const nonZero = base.filter((s) => s.count > 0);
+    let currentAngle = 0;
+
+    return {
+      legend: base,
+      segments: nonZero.map((s, idx) => {
+        const fraction = clientStats.total > 0 ? s.count / clientStats.total : 0;
+        const sweep = fraction * 360;
+        const startAngle = currentAngle;
+        const endAngle = currentAngle + sweep;
+        currentAngle = endAngle;
+        return {
+          ...s,
+          gradId: `pie-grad-${idx}`,
+          startAngle,
+          endAngle,
+          isFullCircle: fraction >= 0.999,
+        };
+      }),
+    };
+  }, [clientStats]);
+
+  const focusedSlice = useMemo(() => {
+    if (!hoveredSlice) return null;
+    return activePieSlices.legend.find((s) => s.key === hoveredSlice) || null;
+  }, [hoveredSlice, activePieSlices]);
 
   return (
-    <div className="space-y-6">
-      {/* 2. WELCOME BANNER */}
-      <div>
-        <h2 className="text-xl font-extrabold text-slate-900 tracking-tight">
-          Super Admin Dashboard
-        </h2>
-      </div>
+    <div className="space-y-6 max-w-7xl mx-auto">
+      {/* 1. HEADER BANNER (MATCHING EMPLOYEE & CLIENT DASHBOARD STYLE) */}
+      <div className="bg-gradient-to-r from-[#003B73] via-[#0055A5] to-[#0077CC] text-white rounded-2xl p-6 sm:p-7 shadow-xs relative overflow-hidden">
+        <div className="absolute right-0 top-0 w-80 h-80 bg-white/10 rounded-full blur-3xl pointer-events-none -mr-20 -mt-20"></div>
 
-      {/* 3. QUICK EXECUTION ENGINE (ACTION BUTTONS BAR) */}
-      <div className="bg-slate-50/80 p-3 rounded-xl border border-slate-200 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            onClick={() => setIsAddClientModalOpen(true)}
-            className="inline-flex items-center space-x-1.5 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-lg shadow-xs transition-colors"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>Add Client</span>
-          </button>
-          <button
-            onClick={() => setIsCreatePlanModalOpen(true)}
-            className="inline-flex items-center space-x-1.5 px-3 py-1.5 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-lg shadow-xs transition-colors"
-          >
-            <CreditCard className="w-3.5 h-3.5 text-slate-500" />
-            <span>Create Plan</span>
-          </button>
-          <button
-            onClick={() => setIsCreateAdminModalOpen(true)}
-            className="inline-flex items-center space-x-1.5 px-3 py-1.5 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-lg shadow-xs transition-colors"
-          >
-            <UserPlus className="w-3.5 h-3.5 text-slate-500" />
-            <span>Create Admin User</span>
-          </button>
-          <Link
-            to="/portal/finding-roots/audit-logs"
-            className="inline-flex items-center space-x-1.5 px-3 py-1.5 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-lg shadow-xs transition-colors"
-          >
-            <ShieldCheck className="w-3.5 h-3.5 text-slate-500" />
-            <span>Roles &amp; Permissions</span>
-          </Link>
+        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
+          <div>
+            <div className="inline-flex items-center space-x-1.5 px-3 py-1 rounded-full bg-white/20 text-white text-xs font-semibold backdrop-blur-sm mb-2.5">
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>Finding Roots &bull; Owner Workspace</span>
+            </div>
+            <h1 className="text-2xl sm:text-3xl font-black tracking-tight">
+              Welcome back, {ownerFirstName}!
+            </h1>
+            <p className="text-blue-100 text-xs sm:text-sm mt-1 max-w-xl">
+              See all your clients, plans, team tasks, and notices in one simple place.
+            </p>
+          </div>
+
+          <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 shrink-0">
+            <button
+              type="button"
+              onClick={() => setIsAddClientOpen(true)}
+              className="inline-flex items-center space-x-1.5 px-4 py-2.5 bg-white text-[#003B73] hover:bg-blue-50 text-xs font-bold rounded-xl shadow-xs transition-colors cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Add Client</span>
+            </button>
+
+            <div className="text-left md:text-right bg-white/10 p-4 rounded-xl backdrop-blur-sm border border-white/20 shrink-0">
+              <div className="text-xs text-blue-200 font-medium">
+                {formatDateWithWeekday(currentTime, dateFmt)}
+              </div>
+              <div className="text-2xl font-black tracking-tight text-white font-mono mt-0.5">
+                {currentTime.toLocaleTimeString('en-US', {
+                  hour: '2-digit',
+                  minute: '2-digit',
+                  second: '2-digit',
+                })}
+              </div>
+              <div className="text-[11px] text-blue-100 mt-0.5">Owner Portal (IST)</div>
+            </div>
+          </div>
         </div>
       </div>
 
-      {/* 4. KEY METRICS STAT CARDS (ROW OF 5 CARDS) */}
+      {/* 2. TOP 5 SIMPLE METRIC CARDS */}
       <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
         {/* Total Clients */}
-        <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-xs flex flex-col justify-between">
+        <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs flex flex-col justify-between">
           <div>
             <p className="text-[10px] uppercase font-bold text-slate-400 tracking-wider">Total Clients</p>
             <div className="flex items-baseline space-x-1.5 mt-1">
-              <span className="text-xl font-extrabold text-slate-900">{clients.length}</span>
+              <span className="text-2xl font-extrabold text-slate-900">{totalClientsCount}</span>
             </div>
           </div>
           <Link to="/portal/finding-roots/clients" className="text-[11px] font-bold text-blue-600 hover:underline mt-3 flex items-center">
@@ -320,11 +481,11 @@ export const SuperAdminDashboardPage: React.FC = () => {
         </div>
 
         {/* Active Clients */}
-        <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-xs flex flex-col justify-between">
+        <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs flex flex-col justify-between">
           <div>
             <p className="text-[10px] uppercase font-bold text-slate-400 tracking-wider">Active Clients</p>
             <div className="flex items-baseline space-x-1.5 mt-1">
-              <span className="text-xl font-extrabold text-slate-900">{clients.filter(c => c.status === 'Active').length}</span>
+              <span className="text-2xl font-extrabold text-slate-900">{activeClientsCount}</span>
             </div>
           </div>
           <Link to="/portal/finding-roots/clients" className="text-[11px] font-bold text-emerald-600 hover:underline mt-3 flex items-center">
@@ -333,494 +494,723 @@ export const SuperAdminDashboardPage: React.FC = () => {
         </div>
 
         {/* Total Users */}
-        <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-xs flex flex-col justify-between">
+        <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs flex flex-col justify-between">
           <div>
             <p className="text-[10px] uppercase font-bold text-slate-400 tracking-wider">Total Users</p>
             <div className="flex items-baseline space-x-1.5 mt-1">
-              <span className="text-xl font-extrabold text-slate-900">{stats?.totalUsersAcrossPlatform || 0}</span>
+              <span className="text-2xl font-extrabold text-slate-900">{totalUsersCount}</span>
               <span className="text-[10px] text-blue-600 font-bold">Active</span>
             </div>
           </div>
-          <Link to="/portal/finding-roots/monitoring" className="text-[11px] font-bold text-blue-600 hover:underline mt-3 flex items-center">
+          <Link to="/portal/finding-roots/users-rbac" className="text-[11px] font-bold text-blue-600 hover:underline mt-3 flex items-center">
             View All Users &rarr;
           </Link>
         </div>
 
-        {/* Expiring Subscriptions (Amber Alert) */}
-        <div className="bg-amber-50/50 p-3.5 rounded-xl border border-amber-200 shadow-xs flex flex-col justify-between">
+        {/* Staff Present Today */}
+        <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs flex flex-col justify-between">
           <div>
-            <p className="text-[10px] uppercase font-bold text-amber-700 tracking-wider">Expiring Subscriptions</p>
+            <p className="text-[10px] uppercase font-bold text-slate-400 tracking-wider">Staff Present Today</p>
             <div className="flex items-baseline space-x-1.5 mt-1">
-              <span className="text-xl font-extrabold text-amber-900">{clients.filter(c => c.status === 'Expiring').length}</span>
+              <span className="text-2xl font-extrabold text-slate-900">{internalTeam.presentToday}</span>
+              <span className="text-[10px] text-slate-500 font-semibold">of {internalTeam.staffCount}</span>
             </div>
           </div>
-          <Link to="/portal/finding-roots/subscriptions" className="text-[11px] font-bold text-amber-800 hover:underline mt-3 flex items-center">
-            View Expiring &rarr;
+          <Link to="/portal/finding-roots/attendance" className="text-[11px] font-bold text-emerald-600 hover:underline mt-3 flex items-center">
+            View Attendance &rarr;
           </Link>
         </div>
 
-        {/* Pending Approvals */}
-        <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-xs flex flex-col justify-between">
+        {/* Pending Leaves */}
+        <div className="bg-amber-50/60 p-4 rounded-xl border border-amber-200 shadow-2xs flex flex-col justify-between">
           <div>
-            <p className="text-[10px] uppercase font-bold text-slate-400 tracking-wider">Pending Approvals</p>
+            <p className="text-[10px] uppercase font-bold text-amber-700 tracking-wider">Pending Leaves</p>
             <div className="flex items-baseline space-x-1.5 mt-1">
-              <span className="text-xl font-extrabold text-slate-900">{clients.filter(c => c.status === 'Upgrade Pending').length}</span>
+              <span className="text-2xl font-extrabold text-amber-900">{internalTeam.pendingLeaves}</span>
             </div>
           </div>
-          <Link to="/portal/finding-roots/clients" className="text-[11px] font-bold text-purple-600 hover:underline mt-3 flex items-center">
-            Review Pending &rarr;
+          <Link to="/portal/finding-roots/leaves" className="text-[11px] font-bold text-amber-800 hover:underline mt-3 flex items-center">
+            Review Leaves &rarr;
           </Link>
         </div>
       </div>
 
-      {/* 5. PLATFORM MODULES CONTROL */}
-      <div className="bg-white rounded-xl border border-slate-200 shadow-xs p-5">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-slate-100 gap-3">
-          <div>
-            <div className="flex items-center gap-2">
-              <div className="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
-                <Layers className="w-4 h-4" />
-              </div>
-              <h3 className="text-sm font-bold text-slate-900 tracking-tight">
-                System Features &amp; Modules
-              </h3>
-            </div>
-            <p className="text-xs text-slate-500 mt-1">
-              The 9 core workforce tools available for your client companies. You can turn any tool on or off.
-            </p>
-          </div>
-
-          <div className="flex items-center gap-3 self-start sm:self-auto">
-            <span className="inline-flex items-center space-x-1.5 px-3 py-1 bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold rounded-full">
-              <span className="w-2 h-2 rounded-full bg-emerald-500" />
-              <span>{activeModulesCount} of 9 Active</span>
-            </span>
-
-            <Link
-              to="/portal/finding-roots/modules-control"
-              className="text-xs font-bold text-blue-600 hover:text-blue-800 flex items-center gap-1 transition-colors"
-            >
-              <span>Manage Details</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </Link>
-          </div>
-        </div>
-
-        {/* 9 Modules - 3x3 Responsive Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5 mt-4">
-          {modules.map((m) => {
-            const Icon = m.icon;
-            return (
-              <div
-                key={m.id}
-                className={`p-3.5 rounded-xl border transition-all flex flex-col justify-between ${
-                  m.enabled
-                    ? 'bg-white border-slate-200/90 hover:border-slate-300 hover:shadow-xs'
-                    : 'bg-slate-50 border-slate-200/60 opacity-60'
-                }`}
-              >
+      {/* 3. MAIN OWNER WORKSPACE */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        {/* Left 2 Columns */}
+        <div className="lg:col-span-2 space-y-6">
+          {/* Your Client Companies — Clear & Professional Pie Chart */}
+          <div className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs overflow-hidden">
+            <div className="p-5 border-b border-slate-100 flex items-center justify-between gap-4">
+              <div className="flex items-center space-x-3">
+                <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+                  <PieChartIcon className="w-4 h-4" />
+                </div>
                 <div>
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex items-center gap-2.5">
-                      <div className={`w-8 h-8 rounded-lg ${m.colorBg} ${m.colorText} flex items-center justify-center shrink-0`}>
-                        <Icon className="w-4 h-4" />
-                      </div>
-                      <h4 className="text-xs font-bold text-slate-900 leading-snug">
-                        {m.name}
-                      </h4>
-                    </div>
+                  <h2 className="text-base font-bold text-slate-900">Your Client Companies</h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Types of businesses using FR Daily.
+                  </p>
+                </div>
+              </div>
 
-                    {/* Toggle Switch */}
-                    <button
-                      type="button"
-                      onClick={() => handleToggleModule(m.id)}
-                      className={`w-8 h-4.5 rounded-full transition-colors relative flex items-center px-0.5 shrink-0 ${
-                        m.enabled ? 'bg-emerald-600' : 'bg-slate-300'
-                      }`}
-                      title={m.enabled ? 'Click to turn off' : 'Click to turn on'}
-                    >
-                      <span
-                        className={`w-3.5 h-3.5 rounded-full bg-white shadow-xs transition-transform ${
-                          m.enabled ? 'translate-x-3.5' : 'translate-x-0'
-                        }`}
+              <Link
+                to="/portal/finding-roots/clients"
+                className="inline-flex items-center space-x-1 px-3 py-1.5 rounded-lg bg-slate-50 hover:bg-blue-50 text-xs font-bold text-blue-600 border border-slate-200/70 transition-colors whitespace-nowrap shrink-0"
+              >
+                <span>See All Clients</span>
+                <ArrowUpRight className="w-3.5 h-3.5" />
+              </Link>
+            </div>
+
+            {clientsLoading ? (
+              <div className="p-10 text-center text-xs text-slate-400">Loading client chart...</div>
+            ) : clientsError ? (
+              <div className="p-10 text-center space-y-2.5">
+                <p className="text-xs text-slate-500">Could not load client companies right now.</p>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await ensurePlatformSession(true).catch(() => null);
+                    await Promise.all([refetchClients(), refetchStats(), refetchPlans()]);
+                  }}
+                  className="px-4 py-1.5 bg-slate-900 text-white text-xs font-semibold rounded-lg cursor-pointer"
+                >
+                  Try Again
+                </button>
+              </div>
+            ) : clients.length === 0 ? (
+              <div className="p-10 text-center space-y-2.5">
+                <p className="text-xs font-semibold text-slate-600">No clients added yet.</p>
+                <button
+                  type="button"
+                  onClick={() => setIsAddClientOpen(true)}
+                  className="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg cursor-pointer"
+                >
+                  + Add Client
+                </button>
+              </div>
+            ) : (
+              <div className="p-6 grid grid-cols-1 md:grid-cols-12 gap-6 items-center bg-gradient-to-b from-white to-slate-50/40">
+                {/* Left: Executive SVG Gradient Donut Chart */}
+                <div className="md:col-span-5 flex flex-col items-center justify-center py-2">
+                  <div className="relative w-48 h-48 sm:w-56 sm:h-56 flex items-center justify-center">
+                    <svg viewBox="0 0 240 240" className="w-full h-full overflow-visible">
+                      <defs>
+                        {activePieSlices.segments.map((seg) => (
+                          <linearGradient key={seg.gradId} id={seg.gradId} x1="0%" y1="0%" x2="100%" y2="100%">
+                            <stop offset="0%" stopColor={seg.gradStart} />
+                            <stop offset="100%" stopColor={seg.gradEnd} />
+                          </linearGradient>
+                        ))}
+                        <filter id="pieSoftShadow" x="-15%" y="-15%" width="130%" height="130%">
+                          <feDropShadow dx="0" dy="4" stdDeviation="6" floodColor="#0f172a" floodOpacity="0.08" />
+                        </filter>
+                      </defs>
+
+                      {/* Outer Precision Dial Ring */}
+                      <circle
+                        cx="120"
+                        cy="120"
+                        r="110"
+                        fill="transparent"
+                        stroke="#e2e8f0"
+                        strokeWidth="1.5"
+                        strokeDasharray="2 6"
                       />
-                    </button>
+
+                      {/* Subtle Base Track */}
+                      <circle
+                        cx="120"
+                        cy="120"
+                        r="82"
+                        fill="transparent"
+                        stroke="#f1f5f9"
+                        strokeWidth="32"
+                      />
+
+                      <g filter="url(#pieSoftShadow)">
+                        {activePieSlices.segments.map((seg) => {
+                          const isDimmed = hoveredSlice !== null && hoveredSlice !== seg.key;
+                          const isActive = hoveredSlice === seg.key;
+                          const outerR = isActive ? 102 : 98;
+                          const innerR = 64;
+
+                          if (seg.isFullCircle) {
+                            const midR = (outerR + innerR) / 2;
+                            const strokeW = outerR - innerR;
+                            return (
+                              <circle
+                                key={seg.key}
+                                cx="120"
+                                cy="120"
+                                r={midR}
+                                fill="transparent"
+                                stroke={`url(#${seg.gradId})`}
+                                strokeWidth={strokeW}
+                                className="transition-all duration-300 cursor-pointer"
+                                style={{ opacity: isDimmed ? 0.35 : 1 }}
+                                onMouseEnter={() => setHoveredSlice(seg.key)}
+                                onMouseLeave={() => setHoveredSlice(null)}
+                              />
+                            );
+                          }
+
+                          return (
+                            <path
+                              key={seg.key}
+                              d={describeDonutWedge(120, 120, innerR, outerR, seg.startAngle, seg.endAngle)}
+                              fill={`url(#${seg.gradId})`}
+                              stroke="#ffffff"
+                              strokeWidth="2.5"
+                              strokeLinejoin="round"
+                              className="transition-all duration-300 cursor-pointer"
+                              style={{ opacity: isDimmed ? 0.35 : 1 }}
+                              onMouseEnter={() => setHoveredSlice(seg.key)}
+                              onMouseLeave={() => setHoveredSlice(null)}
+                            />
+                          );
+                        })}
+                      </g>
+                    </svg>
+
+                    {/* Center Glass Disc Readout */}
+                    <div className="absolute w-28 h-28 rounded-full bg-white shadow-sm border border-slate-100 flex flex-col items-center justify-center text-center pointer-events-none px-2">
+                      <span className="text-[9px] font-extrabold uppercase tracking-wider text-slate-400">
+                        {focusedSlice ? 'Share' : 'Total'}
+                      </span>
+                      <span className="text-2xl font-black text-slate-900 leading-none tracking-tight mt-0.5">
+                        {focusedSlice ? `${focusedSlice.pct}%` : clientStats.total}
+                      </span>
+                      <span className="text-[10px] font-semibold text-slate-500 truncate max-w-[96px] mt-1">
+                        {focusedSlice
+                          ? focusedSlice.label
+                          : clientStats.total === 1
+                          ? '1 Company'
+                          : `${clientStats.total} Companies`}
+                      </span>
+                    </div>
                   </div>
 
-                  <p className="text-[11px] text-slate-500 mt-2 leading-relaxed">
-                    {m.description}
+                  {/* Clean Total Staff Caption */}
+                  <p className="mt-2 text-[11px] font-medium text-slate-400">
+                    {clientStats.totalStaff} {clientStats.totalStaff === 1 ? 'employee' : 'employees'} across all clients
                   </p>
                 </div>
 
-                <div className="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between text-[11px]">
-                  <span className="text-slate-500 font-medium">
-                    {m.planAvailability}
-                  </span>
-                  <span className={`font-semibold flex items-center gap-1.5 ${
-                    m.enabled ? 'text-emerald-700' : 'text-slate-400'
-                  }`}>
-                    <span className={`w-1.5 h-1.5 rounded-full ${m.enabled ? 'bg-emerald-500' : 'bg-slate-400'}`} />
-                    {m.enabled ? 'Active' : 'Turned Off'}
-                  </span>
+                {/* Right: Clean Business Types Breakdown + Minor Color Key */}
+                <div className="md:col-span-7 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                      Business Types
+                    </p>
+                    <div className="flex items-center space-x-3 text-[11px] text-slate-500">
+                      <span className="inline-flex items-center space-x-1.5">
+                        <span className="w-2 h-2 rounded-full bg-indigo-500" />
+                        <span>Blue = Tech</span>
+                      </span>
+                      <span className="inline-flex items-center space-x-1.5">
+                        <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                        <span>Green / Warm = Other</span>
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="space-y-2.5">
+                    {activePieSlices.legend.map((item) => {
+                      const active = hoveredSlice === item.key;
+                      return (
+                        <div
+                          key={item.key}
+                          onMouseEnter={() => setHoveredSlice(item.key)}
+                          onMouseLeave={() => setHoveredSlice(null)}
+                          className={`p-3.5 rounded-xl border transition-all cursor-pointer ${
+                            active
+                              ? 'bg-white border-slate-300 shadow-xs'
+                              : 'bg-white border-slate-200/80 hover:border-slate-300'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-3 text-xs">
+                            <div className="flex items-center space-x-2.5">
+                              <span
+                                className="w-3 h-3 rounded-sm shrink-0"
+                                style={{ backgroundColor: item.color }}
+                              />
+                              <span className="font-bold text-slate-900">{item.label}</span>
+                            </div>
+                            <span className="font-mono font-extrabold text-slate-900 shrink-0">
+                              {item.pct}%
+                            </span>
+                          </div>
+
+                          <div className="text-[11px] text-slate-500 mt-1 pl-5.5">
+                            {item.count} {item.count === 1 ? 'company' : 'companies'} &bull; {item.staff} staff
+                          </div>
+
+                          <div className="w-full h-1.5 rounded-full bg-slate-100 mt-2.5 overflow-hidden">
+                            <div
+                              className="h-full rounded-full transition-all duration-500"
+                              style={{
+                                width: `${item.pct}%`,
+                                backgroundColor: item.color,
+                              }}
+                            />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
                 </div>
               </div>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* 6. CLIENT ORGANIZATION FLEET MANAGEMENT TABLE */}
-      <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
-        <div className="p-4 border-b border-slate-200 flex flex-col md:flex-row items-center justify-between gap-3">
-          <div>
-            <h3 className="text-sm font-bold text-slate-900 tracking-tight">
-              Client Companies
-            </h3>
+            )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5 w-full md:w-auto">
-            {/* Search */}
-            <div className="relative flex-1 sm:w-48">
-              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                placeholder="Search clients..."
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full pl-8 pr-3 py-1.5 text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500"
-              />
+          {/* Client Plans — Clean Vertical Bar Graph (Basic English) */}
+          <div className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs overflow-hidden">
+            <div className="p-5 border-b border-slate-100 flex items-center justify-between gap-4">
+              <div className="flex items-center space-x-3">
+                <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+                  <CreditCard className="w-4 h-4" />
+                </div>
+                <div>
+                  <h2 className="text-base font-bold text-slate-900">Client Plans</h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Number of companies using each plan.
+                  </p>
+                </div>
+              </div>
+              <Link
+                to="/portal/finding-roots/subscriptions"
+                className="inline-flex items-center space-x-1 px-3 py-1.5 rounded-lg bg-slate-50 hover:bg-blue-50 text-xs font-bold text-blue-600 border border-slate-200/70 transition-colors whitespace-nowrap shrink-0"
+              >
+                <span>View Plans</span>
+                <ArrowUpRight className="w-3.5 h-3.5" />
+              </Link>
             </div>
 
-            {/* Plan filter */}
-            <select
-              value={planFilter}
-              onChange={(e) => setPlanFilter(e.target.value)}
-              className="px-2.5 py-1.5 text-xs border border-slate-200 rounded-lg bg-white text-slate-700"
-            >
-              <option value="ALL">All Subscription Plans</option>
-              <option value="Enterprise Plus">Enterprise Plus</option>
-              <option value="Premium">Premium</option>
-              <option value="Essential">Essential</option>
-            </select>
+            <div className="p-6 bg-gradient-to-b from-white to-slate-50/40">
+              {/* Bar Graph Area */}
+              <div className="relative flex">
+                {/* Left Y-Axis Scale */}
+                <div className="flex flex-col justify-between pr-3 pb-16 pt-6 text-[10px] font-mono font-bold text-slate-400 select-none text-right w-9 shrink-0">
+                  <span>{maxPlanCount}</span>
+                  {maxPlanCount > 1 && <span>{Math.ceil(maxPlanCount / 2)}</span>}
+                  <span>0</span>
+                </div>
 
-            {/* Status filter */}
-            <select
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className="px-2.5 py-1.5 text-xs border border-slate-200 rounded-lg bg-white text-slate-700"
-            >
-              <option value="ALL">All Statuses</option>
-              <option value="active">Active</option>
-              <option value="expiring">Expiring</option>
-              <option value="upgrade">Upgrade Pending</option>
-              <option value="suspended">Suspended</option>
-            </select>
+                {/* Grid + Bars */}
+                <div className="flex-1 flex flex-col">
+                  <div className="relative h-48 border-b border-slate-200 flex items-end justify-around px-2 sm:px-6 pt-6">
+                    {/* Subtle Horizontal Grid Lines */}
+                    <div className="absolute inset-x-0 top-6 border-t border-dashed border-slate-200/80 pointer-events-none" />
+                    {maxPlanCount > 1 && (
+                      <div className="absolute inset-x-0 top-1/2 border-t border-dashed border-slate-200/80 pointer-events-none" />
+                    )}
 
-            <button
-              onClick={() => setIsAddClientModalOpen(true)}
-              className="inline-flex items-center space-x-1.5 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-lg shadow-xs transition-colors"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>Add Client</span>
-            </button>
+                    {planBreakdown.map((plan) => {
+                      const heightPct = maxPlanCount > 0 ? Math.round((plan.companyCount / maxPlanCount) * 100) : 0;
+                      const isActive = hoveredPlan === plan.planCode;
+                      const isDimmed = hoveredPlan !== null && !isActive;
+
+                      return (
+                        <div
+                          key={plan.planCode}
+                          onMouseEnter={() => setHoveredPlan(plan.planCode)}
+                          onMouseLeave={() => setHoveredPlan(null)}
+                          className="relative z-10 flex flex-col items-center justify-end h-full w-20 sm:w-24 cursor-pointer group"
+                          style={{ opacity: isDimmed ? 0.55 : 1, transition: 'opacity 200ms ease' }}
+                        >
+                          {/* Value Label Above Bar */}
+                          <span
+                            className={`mb-2 px-2 py-0.5 rounded-full text-[11px] font-bold transition-transform ${
+                              plan.companyCount > 0
+                                ? 'bg-slate-900 text-white shadow-2xs group-hover:-translate-y-0.5'
+                                : 'bg-slate-100 text-slate-500'
+                            }`}
+                          >
+                            {plan.companyCount} {plan.companyCount === 1 ? 'client' : 'clients'}
+                          </span>
+
+                          {/* Soft Column Background Slot + Filled Bar */}
+                          <div className="w-12 sm:w-14 h-[136px] rounded-t-xl bg-slate-100/60 flex items-end justify-center overflow-hidden p-0.5 pb-0">
+                            {plan.companyCount > 0 ? (
+                              <div
+                                className={`w-full rounded-t-lg bg-gradient-to-t ${plan.barGradient} shadow-sm transition-all duration-500 group-hover:brightness-105`}
+                                style={{ height: `${Math.max(heightPct, 14)}%` }}
+                              />
+                            ) : (
+                              <div className="w-full h-1.5 rounded-t bg-slate-200" />
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {/* X-Axis Labels Under Each Bar */}
+                  <div className="grid grid-cols-3 gap-2 pt-3 px-1 sm:px-4">
+                    {planBreakdown.map((plan) => (
+                      <div
+                        key={plan.planCode}
+                        onMouseEnter={() => setHoveredPlan(plan.planCode)}
+                        onMouseLeave={() => setHoveredPlan(null)}
+                        className="text-center cursor-pointer"
+                      >
+                        <div className="inline-flex items-center justify-center space-x-1.5">
+                          <span className={`w-2 h-2 rounded-full ${plan.dotColor}`} />
+                          <span className="text-xs font-bold text-slate-900">{plan.shortName}</span>
+                        </div>
+                        <p className="text-[10px] text-slate-500 mt-0.5">
+                          Up to {plan.maxEmployees.toLocaleString()} staff
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
 
-        {/* Table */}
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse text-xs">
-            <thead>
-              <tr className="bg-slate-50/80 border-b border-slate-200 text-[10px] font-bold text-slate-500 uppercase tracking-wider">
-                <th className="px-4 py-3">Client ID</th>
-                <th className="px-4 py-3">Organization &amp; Domain</th>
-                <th className="px-4 py-3">Tenant Administrator</th>
-                <th className="px-4 py-3 text-right">Workforce Count</th>
-                <th className="px-4 py-3">Assigned Plan</th>
-                <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3 text-right">Action Gate</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {clientsLoading ? (
-                <tr>
-                  <td colSpan={7} className="px-4 py-8 text-center text-slate-400 text-xs">
-                    Loading client fleet from database...
-                  </td>
-                </tr>
-              ) : filteredClients.length === 0 ? (
-                <tr>
-                  <td colSpan={7} className="px-4 py-8 text-center text-slate-400 text-xs">
-                    No client organizations registered. Click "Add Client" to onboard an organization.
-                  </td>
-                </tr>
+        {/* Right Column: Team Announcements */}
+        <div className="space-y-6">
+          {/* Team Finding Roots Internal Announcements */}
+          <div className="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-2xs">
+            <div className="flex items-center justify-between mb-4">
+              <div className="flex items-center space-x-2">
+                <div className="w-8 h-8 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
+                  <Megaphone className="w-4 h-4" />
+                </div>
+                <div>
+                  <h2 className="text-sm font-bold text-slate-900">Team Notices</h2>
+                  <p className="text-[11px] text-slate-500">News for Finding Roots team</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsAddAnnouncementOpen(true)}
+                className="inline-flex items-center space-x-1 px-2.5 py-1 bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold rounded-lg transition-colors cursor-pointer"
+              >
+                <Plus className="w-3 h-3" />
+                <span>Post</span>
+              </button>
+            </div>
+
+            {announcements.length === 0 ? (
+              <p className="text-xs text-slate-400 py-6 text-center">
+                No notices yet. Click "Post" to share an update with your team.
+              </p>
+            ) : (
+              <div className="space-y-3 divide-y divide-slate-100">
+                {announcements.map((item) => (
+                  <div key={item.id} className="pt-3 first:pt-0">
+                    <div className="flex items-start justify-between gap-2">
+                      <h3 className="text-xs font-bold text-slate-900 leading-snug">{item.title}</h3>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteAnnouncement(item.id)}
+                        title="Delete notice"
+                        className="text-slate-300 hover:text-rose-600 transition-colors shrink-0 cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                    <p className="text-[11px] text-slate-600 mt-1 leading-relaxed">{item.message}</p>
+                    <div className="flex items-center justify-between text-[10px] text-slate-400 mt-2">
+                      <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-600 font-semibold">
+                        {item.audience}
+                      </span>
+                      <span>
+                        {item.postedBy} &bull; {formatDisplayDate(item.date, dateFmt)}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Internal Finding Roots Team Task Matrix (Basic English) */}
+          <div className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs overflow-hidden">
+            <div className="p-5 border-b border-slate-100 flex items-center justify-between gap-3">
+              <div className="flex items-center space-x-2.5">
+                <div className="w-8 h-8 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+                  <ListTodo className="w-4 h-4" />
+                </div>
+                <div>
+                  <h2 className="text-sm font-bold text-slate-900">Team Task Matrix</h2>
+                  <p className="text-[11px] text-slate-500">Work status for Finding Roots staff</p>
+                </div>
+              </div>
+              <Link
+                to="/portal/finding-roots/tasks"
+                className="inline-flex items-center space-x-1 text-xs font-bold text-blue-600 hover:text-blue-800 whitespace-nowrap shrink-0"
+              >
+                <span>All Tasks</span>
+                <ArrowUpRight className="w-3.5 h-3.5" />
+              </Link>
+            </div>
+
+            <div className="p-5 space-y-4">
+              {/* Overall Team Counts */}
+              <div className="grid grid-cols-3 gap-2">
+                <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200/70 text-center">
+                  <div className="text-[10px] font-bold uppercase text-slate-400">To Do</div>
+                  <div className="text-lg font-extrabold text-slate-800 font-mono mt-0.5">
+                    {internalTeam.todoTotal}
+                  </div>
+                </div>
+                <div className="p-2.5 rounded-xl bg-blue-50/70 border border-blue-200/70 text-center">
+                  <div className="text-[10px] font-bold uppercase text-blue-600">Working</div>
+                  <div className="text-lg font-extrabold text-blue-900 font-mono mt-0.5">
+                    {internalTeam.workingTotal}
+                  </div>
+                </div>
+                <div className="p-2.5 rounded-xl bg-emerald-50/70 border border-emerald-200/70 text-center">
+                  <div className="text-[10px] font-bold uppercase text-emerald-700">Done</div>
+                  <div className="text-lg font-extrabold text-emerald-900 font-mono mt-0.5">
+                    {internalTeam.doneTotal}
+                  </div>
+                </div>
+              </div>
+
+              {/* Per-Employee Matrix Rows */}
+              {internalTeam.taskMatrix.length === 0 ? (
+                <p className="text-xs text-slate-400 text-center py-4">No staff members added yet.</p>
               ) : (
-                filteredClients.map((client) => (
-                  <tr key={client.id} className="hover:bg-slate-50/60 transition-colors">
-                    <td className="px-4 py-3 font-mono font-bold text-slate-700">
-                      {client.id}
-                    </td>
-                    <td className="px-4 py-3">
-                      <div className="flex items-center space-x-2.5">
-                        <div
-                          className={`w-7 h-7 rounded-lg ${client.logoColor} text-white font-bold flex items-center justify-center text-xs shrink-0 shadow-xs`}
-                        >
-                          {client.name.substring(0, 2).toUpperCase()}
+                <div className="space-y-3">
+                  {internalTeam.taskMatrix.map((row) => (
+                    <div
+                      key={row.id}
+                      className="p-3.5 rounded-xl border border-slate-200/80 bg-slate-50/30 space-y-3"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center space-x-2.5 min-w-0">
+                          <div className="w-8 h-8 rounded-full bg-slate-900 text-white font-bold flex items-center justify-center text-[11px] shrink-0">
+                            {row.fullName.substring(0, 2).toUpperCase()}
+                          </div>
+                          <div className="min-w-0">
+                            <p className="text-xs font-bold text-slate-900 truncate">{row.fullName}</p>
+                            <p className="text-[11px] text-slate-500 truncate">{row.designation}</p>
+                          </div>
                         </div>
-                        <div>
-                          <p className="font-bold text-slate-900">{client.name}</p>
-                          <p className="text-[11px] text-slate-400 font-mono">{client.domain}</p>
+
+                        <div className="text-right shrink-0">
+                          <span className="inline-flex px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/70 text-[10px] font-bold">
+                            {row.pct}% Done
+                          </span>
+                          <p className="text-[10px] text-slate-400 mt-0.5">
+                            {row.done} of {row.total} tasks
+                          </p>
                         </div>
                       </div>
-                    </td>
-                    <td className="px-4 py-3 text-slate-700 font-medium">
-                      {client.adminName}
-                    </td>
-                    <td className="px-4 py-3 text-right font-mono font-bold text-slate-800">
-                      {client.workforceCount.toLocaleString()}
-                    </td>
-                    <td className="px-4 py-3">
-                      <span
-                        className={`inline-flex px-2 py-0.5 rounded text-[10px] font-bold ${
-                          client.plan === 'Enterprise Plus'
-                            ? 'bg-blue-50 text-blue-700 border border-blue-200'
-                            : client.plan === 'Premium'
-                            ? 'bg-purple-50 text-purple-700 border border-purple-200'
-                            : 'bg-slate-100 text-slate-700 border border-slate-200'
-                        }`}
-                      >
-                        {client.plan}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3">
-                      {client.status === 'Active' && (
-                        <span className="inline-flex items-center space-x-1.5 text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200 text-[10px] font-bold">
-                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                          <span>Active</span>
-                        </span>
-                      )}
-                      {client.status === 'Expiring' && (
-                        <span className="inline-flex items-center space-x-1.5 text-amber-800 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200 text-[10px] font-bold">
-                          <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
-                          <span>Expiring ({client.expiringInDays}d)</span>
-                        </span>
-                      )}
-                      {client.status === 'Upgrade Pending' && (
-                        <span className="inline-flex items-center space-x-1.5 text-blue-700 bg-blue-50 px-2 py-0.5 rounded-full border border-blue-200 text-[10px] font-bold">
-                          <span className="w-1.5 h-1.5 rounded-full bg-blue-500" />
-                          <span>Upgrade Pending</span>
-                        </span>
-                      )}
-                      {client.status === 'Suspended' && (
-                        <span className="inline-flex items-center space-x-1.5 text-rose-700 bg-rose-50 px-2 py-0.5 rounded-full border border-rose-200 text-[10px] font-bold">
-                          <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
-                          <span>Suspended</span>
-                        </span>
-                      )}
-                    </td>
-                    <td className="px-4 py-3 text-right space-x-2">
-                      <button
-                        onClick={() => handleToggleClientStatus(client)}
-                        className={`px-2.5 py-1 text-[11px] font-bold rounded border transition-colors ${
-                          client.status === 'Suspended'
-                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
-                            : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200'
-                        }`}
-                      >
-                        {client.status === 'Suspended' ? 'Reactivate' : 'Suspend'}
-                      </button>
-                      <Link
-                        to="/portal/finding-roots/clients"
-                        className="px-2.5 py-1 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 rounded text-[11px] font-semibold"
-                      >
-                        Manage
-                      </Link>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
 
-        {/* Pagination Footer */}
-        <div className="p-3.5 bg-slate-50/75 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
-          <span>Showing {filteredClients.length} of {clients.length} client organizations</span>
+                      {/* 4-Column Clear Task Breakdown */}
+                      <div className="grid grid-cols-4 gap-1.5 text-center">
+                        <div className="py-1.5 px-1 rounded-lg bg-white border border-slate-200/70">
+                          <div className="text-[9px] font-bold uppercase text-slate-400">To Do</div>
+                          <div className="text-xs font-extrabold text-slate-800 font-mono mt-0.5">{row.todo}</div>
+                        </div>
+                        <div className="py-1.5 px-1 rounded-lg bg-white border border-blue-200/70">
+                          <div className="text-[9px] font-bold uppercase text-blue-600">Working</div>
+                          <div className="text-xs font-extrabold text-blue-700 font-mono mt-0.5">{row.working}</div>
+                        </div>
+                        <div className="py-1.5 px-1 rounded-lg bg-white border border-emerald-200/70">
+                          <div className="text-[9px] font-bold uppercase text-emerald-600">Done</div>
+                          <div className="text-xs font-extrabold text-emerald-700 font-mono mt-0.5">{row.done}</div>
+                        </div>
+                        <div
+                          className={`py-1.5 px-1 rounded-lg bg-white border ${
+                            row.urgent > 0 ? 'border-rose-200 bg-rose-50/40' : 'border-slate-200/70'
+                          }`}
+                        >
+                          <div
+                            className={`text-[9px] font-bold uppercase ${
+                              row.urgent > 0 ? 'text-rose-600' : 'text-slate-400'
+                            }`}
+                          >
+                            Urgent
+                          </div>
+                          <div
+                            className={`text-xs font-extrabold font-mono mt-0.5 ${
+                              row.urgent > 0 ? 'text-rose-700' : 'text-slate-600'
+                            }`}
+                          >
+                            {row.urgent}
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Completion Bar */}
+                      <div className="w-full h-1.5 rounded-full bg-slate-200/70 overflow-hidden">
+                        <div
+                          className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-500 transition-all duration-500"
+                          style={{ width: `${row.pct}%` }}
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
         </div>
       </div>
 
-      {/* MODAL 1: ADD NEW CLIENT */}
+      {/* ADD NEW CLIENT MODAL */}
       <Modal
-        isOpen={isAddClientModalOpen}
-        onClose={() => setIsAddClientModalOpen(false)}
-        title="Onboard New Client Organization"
+        isOpen={isAddClientOpen}
+        onClose={() => setIsAddClientOpen(false)}
+        title="Add New Client"
       >
         <form onSubmit={handleAddClientSubmit} className="space-y-4">
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Company / Organization Name *</label>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">Company Name *</label>
             <input
               type="text"
               required
-              placeholder="e.g. Acme Corporation"
+              placeholder="e.g. Sunrise Retail Pvt Ltd"
               value={newClientName}
               onChange={(e) => setNewClientName(e.target.value)}
-              className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500/20"
+              className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Company Domain</label>
-            <input
-              type="text"
-              placeholder="e.g. acmecorp.com"
-              value={newClientDomain}
-              onChange={(e) => setNewClientDomain(e.target.value)}
-              className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500/20"
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Tenant Administrator Name</label>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">Contact Person Name</label>
             <input
               type="text"
               placeholder="e.g. Rajesh Kumar"
               value={newClientAdmin}
               onChange={(e) => setNewClientAdmin(e.target.value)}
-              className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500/20"
+              className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Assigned Subscription Plan</label>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">Contact Email</label>
+            <input
+              type="email"
+              placeholder="e.g. admin@company.com"
+              value={newClientEmail}
+              onChange={(e) => setNewClientEmail(e.target.value)}
+              className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">Company Type</label>
+            <select
+              value={newClientIndustry}
+              onChange={(e) => setNewClientIndustry(e.target.value)}
+              className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white"
+            >
+              <option value="IT & Software">IT &amp; Software (IT)</option>
+              <option value="Cloud & Tech Services">Cloud &amp; Tech Services (IT)</option>
+              <option value="Digital & Data Services">Digital &amp; Data Services (IT)</option>
+              <option value="Logistics & Supply Chain">Logistics &amp; Delivery (Non-IT)</option>
+              <option value="Retail & Shops">Retail &amp; Shops (Non-IT)</option>
+              <option value="Manufacturing & Factory">Factory &amp; Manufacturing (Non-IT)</option>
+              <option value="Healthcare & Clinics">Healthcare &amp; Clinics (Non-IT)</option>
+              <option value="Education & Schools">Education &amp; Schools (Non-IT)</option>
+              <option value="Finance & Banking">Finance &amp; Banking (Non-IT)</option>
+              <option value="Food & Hospitality">Food &amp; Hospitality (Non-IT)</option>
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">Plan</label>
             <select
               value={newClientPlan}
               onChange={(e) => setNewClientPlan(e.target.value as any)}
               className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white"
             >
-              <option value="Enterprise Plus">Enterprise Plus (All 9 Modules)</option>
-              <option value="Premium">Premium (Core + Skills &amp; Alumni)</option>
-              <option value="Essential">Essential (Directory + Attendance + Leave)</option>
+              <option value="FR_DAILY_PREMIUM">Premium (All Features)</option>
+              <option value="FR_DAILY_CORE">Core (Main Features)</option>
+              <option value="FR_DAILY_ESSENTIAL">Essential (Attendance &amp; Staff)</option>
             </select>
           </div>
 
           <div className="flex justify-end space-x-3 pt-4 border-t border-slate-100">
             <button
               type="button"
-              onClick={() => setIsAddClientModalOpen(false)}
-              className="px-4 py-2 border border-slate-200 text-xs font-semibold text-slate-700 rounded-lg hover:bg-slate-50"
+              onClick={() => setIsAddClientOpen(false)}
+              className="px-4 py-2 border border-slate-200 text-xs font-semibold text-slate-700 rounded-lg hover:bg-slate-50 cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-lg shadow-sm"
+              disabled={submitting}
+              className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-lg shadow-xs disabled:opacity-50 cursor-pointer"
             >
-              Provision Tenant DB &amp; Onboard
+              {submitting ? 'Adding...' : 'Add Client'}
             </button>
           </div>
         </form>
       </Modal>
 
-      {/* MODAL 2: CREATE PLAN */}
+      {/* POST TEAM NOTICE MODAL */}
       <Modal
-        isOpen={isCreatePlanModalOpen}
-        onClose={() => setIsCreatePlanModalOpen(false)}
-        title="Create New Subscription Plan"
+        isOpen={isAddAnnouncementOpen}
+        onClose={() => setIsAddAnnouncementOpen(false)}
+        title="Post Team Notice"
       >
-        <div className="space-y-4">
+        <form onSubmit={handleCreateAnnouncement} className="space-y-4">
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Plan Name *</label>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">Title *</label>
             <input
               type="text"
-              defaultValue="Enterprise Scale"
-              className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg"
+              required
+              placeholder="e.g. Monthly Team Meeting"
+              value={annTitle}
+              onChange={(e) => setAnnTitle(e.target.value)}
+              className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/20"
             />
           </div>
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Monthly Price ($) *</label>
-            <input
-              type="number"
-              defaultValue="499"
-              className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Max Employee Limit</label>
-            <input
-              type="number"
-              defaultValue="5000"
-              className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg"
-            />
-          </div>
-          <div className="flex justify-end space-x-3 pt-4 border-t border-slate-100">
-            <button
-              onClick={() => setIsCreatePlanModalOpen(false)}
-              className="px-4 py-2 border border-slate-200 text-xs font-semibold text-slate-700 rounded-lg"
-            >
-              Cancel
-            </button>
-            <button
-              onClick={() => {
-                toast.success('Plan drafted successfully!');
-                setIsCreatePlanModalOpen(false);
-              }}
-              className="px-4 py-2 bg-emerald-600 text-white text-xs font-semibold rounded-lg"
-            >
-              Save Plan
-            </button>
-          </div>
-        </div>
-      </Modal>
 
-      {/* MODAL 3: CREATE ADMIN USER */}
-      <Modal
-        isOpen={isCreateAdminModalOpen}
-        onClose={() => setIsCreateAdminModalOpen(false)}
-        title="Create Platform Administrator"
-      >
-        <div className="space-y-4">
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Full Name *</label>
-            <input
-              type="text"
-              placeholder="e.g. John Doe"
-              className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Email Address *</label>
-            <input
-              type="email"
-              placeholder="e.g. admin.new@findingroots.com"
-              className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Assigned Role *</label>
-            <select className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white">
-              <option value="FR_ADMIN">Admin (use, view, edit, maintain)</option>
-              <option value="FR_TECH_LOGIN">Tech Login (use, view, edit, change, maintain, store, backup)</option>
-              <option value="FR_HR">HR (use, view, assign / delegate)</option>
-              <option value="FR_SUPER_ADMIN">Super Admin (full powers)</option>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">For Team</label>
+            <select
+              value={annAudience}
+              onChange={(e) => setAnnAudience(e.target.value)}
+              className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white"
+            >
+              <option value="All Finding Roots Staff">All Finding Roots Staff</option>
+              <option value="Engineering & Development">Engineering &amp; Development</option>
+              <option value="Technical Support">Technical Support</option>
+              <option value="HR & Operations">HR &amp; Operations</option>
             </select>
           </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">Message *</label>
+            <textarea
+              rows={3}
+              required
+              placeholder="Write your notice for Team Finding Roots..."
+              value={annMessage}
+              onChange={(e) => setAnnMessage(e.target.value)}
+              className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+            />
+          </div>
+
           <div className="flex justify-end space-x-3 pt-4 border-t border-slate-100">
             <button
-              onClick={() => setIsCreateAdminModalOpen(false)}
-              className="px-4 py-2 border border-slate-200 text-xs font-semibold text-slate-700 rounded-lg"
+              type="button"
+              onClick={() => setIsAddAnnouncementOpen(false)}
+              className="px-4 py-2 border border-slate-200 text-xs font-semibold text-slate-700 rounded-lg hover:bg-slate-50 cursor-pointer"
             >
               Cancel
             </button>
             <button
-              onClick={() => {
-                toast.success('Administrator account created!');
-                setIsCreateAdminModalOpen(false);
-              }}
-              className="px-4 py-2 bg-blue-600 text-white text-xs font-semibold rounded-lg"
+              type="submit"
+              className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-lg shadow-xs cursor-pointer"
             >
-              Create Account
+              Post Notice
             </button>
           </div>
-        </div>
+        </form>
       </Modal>
     </div>
   );

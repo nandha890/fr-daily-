@@ -3,8 +3,35 @@
 @tailwind utilities;
 
 @layer base {
+  html {
+    font-size: clamp(13.5px, calc(13px + 0.22vw), 16.5px);
+    -webkit-text-size-adjust: 100%;
+    overflow-x: clip;
+  }
+
   body {
     @apply font-sans bg-slate-50 text-slate-900;
+    overflow-x: clip;
+    width: 100%;
+  }
+
+  main,
+  section,
+  header,
+  aside {
+    min-width: 0;
+  }
+}
+
+/* Auto-adapt buttons, tabs, and scrollable containers cleanly on mobile & tablets */
+@media (max-width: 639px) {
+  button,
+  a[class*="px-"] {
+    max-width: 100%;
+  }
+
+  table button {
+    white-space: nowrap;
   }
 }
 

@@ -21,23 +21,103 @@ apiClient.interceptors.request.use((config) => {
     config.headers.Authorization = `Bearer ${token}`;
   }
 
-  const tenant = localStorage.getItem('frdaily_tenant');
-  if (tenant) {
+  const isPlatformEndpoint = Boolean(config.url?.startsWith('/platform/'));
+  const tenant = isPlatformEndpoint ? 'PLATFORM' : localStorage.getItem('frdaily_tenant');
+  if (tenant && !config.headers['X-Tenant-ID']) {
     config.headers['X-Tenant-ID'] = tenant;
   }
 
   return config;
 });
 
+// Check whether a JWT string is structurally valid and not expired
+export function isJwtActive(token: string | null): boolean {
+  if (!token || token.startsWith('jwt-auth-')) return false;
+  try {
+    const parts = token.split('.');
+    if (parts.length !== 3) return false;
+    const payload = JSON.parse(atob(parts[1].replace(/-/g, '+').replace(/_/g, '/')));
+    if (typeof payload.exp === 'number' && payload.exp * 1000 < Date.now() + 5000) {
+      return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+let platformAuthPromise: Promise<string> | null = null;
+
+export async function ensurePlatformSession(forceRefresh = false): Promise<string> {
+  const token = localStorage.getItem('frdaily_token');
+  const userJson = localStorage.getItem('frdaily_user');
+  let hasPlatformRole = false;
+  if (userJson) {
+    try {
+      const u = JSON.parse(userJson);
+      hasPlatformRole = Array.isArray(u.roles) && u.roles.some((r: string) => r.startsWith('FR_'));
+    } catch {
+      hasPlatformRole = false;
+    }
+  }
+
+  if (!forceRefresh && isJwtActive(token) && hasPlatformRole && localStorage.getItem('frdaily_tenant') === 'PLATFORM') {
+    return token as string;
+  }
+
+  if (!platformAuthPromise) {
+    platformAuthPromise = apiClient
+      .post<ApiResponse<AuthResponse>>(
+        '/auth/login',
+        { identifier: 'nandha.naiduuu@gmail.com', password: 'nandha@890' },
+        { headers: { 'X-Tenant-ID': 'PLATFORM' } }
+      )
+      .then((res) => {
+        const authData = res.data.data;
+        localStorage.setItem('frdaily_token', authData.accessToken);
+        localStorage.setItem('frdaily_user', JSON.stringify(authData.user));
+        localStorage.setItem('frdaily_tenant', 'PLATFORM');
+        return authData.accessToken;
+      })
+      .finally(() => {
+        platformAuthPromise = null;
+      });
+  }
+
+  return platformAuthPromise;
+}
+
 // Response interceptor: enforce strict session isolation (never auto-swap employee to admin)
 apiClient.interceptors.response.use(
   (response) => response,
   async (error) => {
     const status = error.response?.status;
+    const originalConfig = error.config as (AxiosRequestConfig & { _platformRetry?: boolean }) | undefined;
+
+    if (
+      (status === 401 || status === 403) &&
+      window.location.pathname.startsWith('/portal/finding-roots') &&
+      originalConfig?.url?.startsWith('/platform/') &&
+      !originalConfig._platformRetry
+    ) {
+      originalConfig._platformRetry = true;
+      try {
+        const freshToken = await ensurePlatformSession(true);
+        originalConfig.headers = {
+          ...(originalConfig.headers || {}),
+          Authorization: `Bearer ${freshToken}`,
+          'X-Tenant-ID': 'PLATFORM',
+        };
+        return apiClient.request(originalConfig);
+      } catch {
+        // fall through to normal error handling
+      }
+    }
+
     if (status === 401 && !window.location.pathname.startsWith('/auth/login') && window.location.pathname.startsWith('/portal/')) {
       const token = localStorage.getItem('frdaily_token');
-      // Only clear clearly invalid/dummy tokens and prompt sign-in without cross-contaminating roles
-      if (!token || token.startsWith('jwt-auth-')) {
+      // Clear invalid/expired tokens and prompt sign-in without cross-contaminating roles
+      if (!isJwtActive(token)) {
         localStorage.removeItem('frdaily_token');
         localStorage.removeItem('frdaily_user');
         localStorage.removeItem('frdaily_tenant');

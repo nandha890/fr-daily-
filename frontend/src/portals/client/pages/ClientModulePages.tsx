@@ -292,7 +292,8 @@ export function PerformancePage() {
         <div className="p-5 border-b border-slate-100">
           <h2 className="text-base font-bold text-slate-800">Team Appraisal Records</h2>
         </div>
-        <table className="w-full text-left text-xs">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs">
           <thead>
             <tr className="border-b border-slate-100 bg-slate-50/50 text-slate-400 font-bold uppercase text-[11px]">
               <th className="py-3 px-5">Employee</th>
@@ -350,6 +351,7 @@ export function PerformancePage() {
             )}
           </tbody>
         </table>
+        </div>
       </div>
 
       {/* MODAL: ADD APPRAISAL CYCLE */}
@@ -3069,7 +3071,8 @@ export function ClientAuditLogPage() {
         <div className="p-5 border-b border-slate-100">
           <h2 className="text-base font-bold text-slate-800">System Activity Records</h2>
         </div>
-        <table className="w-full text-left text-xs">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs">
           <thead>
             <tr className="border-b border-slate-100 bg-slate-50/50 text-slate-400 font-bold uppercase text-[11px]">
               <th className="py-3 px-5">Time</th>
@@ -3095,6 +3098,7 @@ export function ClientAuditLogPage() {
             ))}
           </tbody>
         </table>
+        </div>
       </div>
     </div>
   );
