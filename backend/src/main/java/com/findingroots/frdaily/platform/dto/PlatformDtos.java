@@ -94,8 +94,21 @@ public final class PlatformDtos {
         private long activeClients;
         private long suspendedClients;
         private long totalUsersAcrossPlatform;
+        private long platformStaffCount;
+        private long clientUsersCount;
         private double estimatedMrr;
         private String systemHealthStatus;
+        private boolean mongoConnected;
+        private long databaseLatencyMs;
+        private long activeTenantDatabases;
+        private long totalMongoDocuments;
+        private long uptimeSeconds;
+        private long heapUsedMb;
+        private long heapMaxMb;
+        private int availableProcessors;
+        private String javaVersion;
+        private long recentAuditCount;
+        private long recentFailedAuditCount;
         private Instant timestamp;
     }
 
@@ -108,6 +121,7 @@ public final class PlatformDtos {
         private String tenantSlug;
         private long collectionCount;
         private long totalDocuments;
+        private double dataSizeKb;
         private String status;
     }
 }

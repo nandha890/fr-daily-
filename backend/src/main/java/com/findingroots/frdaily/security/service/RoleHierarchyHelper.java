@@ -47,16 +47,17 @@ public class RoleHierarchyHelper {
         if (roles == null || roles.isEmpty()) {
             return ROLE_EMPLOYEE;
         }
-        if (roles.contains(Role.CLIENT_SUPER_ADMIN) || roles.contains(Role.CLIENT_ADMIN) || roles.contains(Role.FR_SUPER_ADMIN)) {
+        if (roles.contains(Role.CLIENT_SUPER_ADMIN) || roles.contains(Role.CLIENT_ADMIN)
+                || roles.contains(Role.FR_SUPER_ADMIN) || roles.contains(Role.FR_ADMIN)) {
             return ROLE_SUPER_ADMIN;
         }
-        if (roles.contains(Role.CLIENT_RM2)) {
+        if (roles.contains(Role.CLIENT_RM2) || roles.contains(Role.FR_MANAGER)) {
             return ROLE_MANAGER;
         }
-        if (roles.contains(Role.CLIENT_HR)) {
+        if (roles.contains(Role.CLIENT_HR) || roles.contains(Role.FR_HR)) {
             return ROLE_HR;
         }
-        if (roles.contains(Role.CLIENT_RM1)) {
+        if (roles.contains(Role.CLIENT_RM1) || roles.contains(Role.FR_REPORTING_MANAGER)) {
             return ROLE_REPORTING_MANAGER;
         }
         return ROLE_EMPLOYEE;
@@ -67,16 +68,16 @@ public class RoleHierarchyHelper {
             return ROLE_EMPLOYEE;
         }
         String r = roleName.trim().toUpperCase().replace("ROLE_", "");
-        if (Set.of("CLIENT_SUPER_ADMIN", "CLIENT_ADMIN", "FR_SUPER_ADMIN").contains(r)) {
+        if (Set.of("CLIENT_SUPER_ADMIN", "CLIENT_ADMIN", "FR_SUPER_ADMIN", "FR_ADMIN").contains(r)) {
             return ROLE_SUPER_ADMIN;
         }
-        if ("CLIENT_RM2".equals(r)) {
+        if ("CLIENT_RM2".equals(r) || "FR_MANAGER".equals(r)) {
             return ROLE_MANAGER;
         }
-        if ("CLIENT_HR".equals(r)) {
+        if ("CLIENT_HR".equals(r) || "FR_HR".equals(r)) {
             return ROLE_HR;
         }
-        if ("CLIENT_RM1".equals(r)) {
+        if ("CLIENT_RM1".equals(r) || "FR_REPORTING_MANAGER".equals(r)) {
             return ROLE_REPORTING_MANAGER;
         }
         return ROLE_EMPLOYEE;

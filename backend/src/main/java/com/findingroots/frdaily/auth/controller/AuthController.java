@@ -47,7 +47,7 @@ public class AuthController {
     }
 
     @PutMapping("/login-access")
-    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('CLIENT_SUPER_ADMIN', 'CLIENT_ADMIN', 'CLIENT_TECH_LOGIN', 'FR_SUPER_ADMIN')")
+    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('CLIENT_SUPER_ADMIN', 'CLIENT_ADMIN', 'CLIENT_TECH_LOGIN', 'FR_SUPER_ADMIN', 'FR_ADMIN')")
     @Operation(summary = "Toggle Login Access", description = "Allows client administrator to grant or revoke login access for an employee")
     public ResponseEntity<ApiResponse<Boolean>> toggleLoginAccess(@RequestParam String email, @RequestParam boolean enabled) {
         boolean result = authService.updateLoginAccess(email, enabled);

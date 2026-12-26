@@ -17,6 +17,15 @@ import {
   FrLeaveRequest
 } from '../../../services/frEmployeeService';
 import { useDateFormat, formatDisplayDate } from '../../../utils/dateFormat';
+import {
+  canApproveFrLeave,
+  canMonitorFrEmployee,
+  getRequiredApproverLabel,
+  getStoredFrUser,
+  inferFrRoleFromEmployee,
+  normalizeFrRole,
+  FrCanonicalRole
+} from '../../../utils/frRoleAccess';
 
 const LEAVE_TYPES = [
   { value: 'CASUAL', label: 'Casual Leave (CL)', color: 'bg-blue-50 text-blue-700 border-blue-200' },
@@ -27,6 +36,12 @@ const LEAVE_TYPES = [
 
 export const FrEmployeeLeavePage: React.FC = () => {
   const dateFmt = useDateFormat();
+  const currentUser = getStoredFrUser();
+  const callerRole = normalizeFrRole(currentUser.roles);
+  const callerEmpId = currentUser.employeeId || 'FR-ADM-01';
+  const callerName = currentUser.fullName || 'Nandha Super Admin';
+  const isTopAdminOrHr = callerRole === 'FR_SUPER_ADMIN' || callerRole === 'FR_ADMIN' || callerRole === 'FR_HR';
+
   const [employees, setEmployees] = useState<FrEmployee[]>([]);
   const [leaves, setLeaves] = useState<FrLeaveRequest[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
@@ -34,12 +49,14 @@ export const FrEmployeeLeavePage: React.FC = () => {
 
   // Add Leave Modal State
   const [addModalOpen, setAddModalOpen] = useState(false);
-  const [selectedEmpId, setSelectedEmpId] = useState('');
+  const [selectedEmpId, setSelectedEmpId] = useState(isTopAdminOrHr ? '' : callerEmpId);
   const [leaveType, setLeaveType] = useState<'CASUAL' | 'SICK' | 'PAID' | 'EMERGENCY'>('CASUAL');
   const [startDate, setStartDate] = useState(new Date().toISOString().split('T')[0]);
   const [endDate, setEndDate] = useState(new Date().toISOString().split('T')[0]);
   const [reason, setReason] = useState('');
-  const [initialStatus, setInitialStatus] = useState<'APPROVED' | 'PENDING'>('APPROVED');
+  const [initialStatus, setInitialStatus] = useState<'APPROVED' | 'PENDING'>(
+    callerRole === 'FR_SUPER_ADMIN' || callerRole === 'FR_ADMIN' ? 'APPROVED' : 'PENDING'
+  );
 
   useEffect(() => {
     loadData();
@@ -48,18 +65,48 @@ export const FrEmployeeLeavePage: React.FC = () => {
   const loadData = () => {
     const empList = frEmployeeService.getEmployees();
     setEmployees(empList);
-    if (empList.length > 0 && !selectedEmpId) {
-      setSelectedEmpId(empList[0].employeeId);
+    if (!selectedEmpId) {
+      setSelectedEmpId(isTopAdminOrHr && empList.length > 0 ? empList[0].employeeId : callerEmpId);
     }
-    const leaveList = frEmployeeService.getLeaves();
-    setLeaves(leaveList);
+    const allLeaves = frEmployeeService.getLeaves();
+    const roleMap = new Map<string, FrCanonicalRole>();
+    empList.forEach((e) => roleMap.set(e.employeeId.toUpperCase(), inferFrRoleFromEmployee(e)));
+
+    const visibleLeaves = allLeaves.filter((l) => {
+      if (l.employeeId.toUpperCase() === callerEmpId.toUpperCase()) return true;
+      const empRole = l.applicantRole
+        ? normalizeFrRole(l.applicantRole)
+        : roleMap.get(l.employeeId.toUpperCase()) || 'FR_EMPLOYEE';
+      return canMonitorFrEmployee(callerRole, callerEmpId, l.employeeId, empRole);
+    });
+    setLeaves(visibleLeaves);
+  };
+
+  const resolveApplicantInfo = (targetId: string) => {
+    if (targetId.toUpperCase() === callerEmpId.toUpperCase()) {
+      return {
+        employeeId: callerEmpId,
+        employeeName: callerName,
+        department: currentUser.department || 'Finding Roots Internal',
+        applicantRole: callerRole,
+      };
+    }
+    const emp = employees.find((x) => x.employeeId === targetId);
+    if (!emp) return null;
+    return {
+      employeeId: emp.employeeId,
+      employeeName: emp.fullName,
+      department: emp.department,
+      applicantRole: inferFrRoleFromEmployee(emp),
+    };
   };
 
   const handleCreateLeave = (e: React.FormEvent) => {
     e.preventDefault();
-    const emp = employees.find((x) => x.employeeId === selectedEmpId);
-    if (!emp) {
-      toast.error('Please select an employee.');
+    const targetId = isTopAdminOrHr ? selectedEmpId : callerEmpId;
+    const applicant = resolveApplicantInfo(targetId);
+    if (!applicant) {
+      toast.error('Please select a staff member.');
       return;
     }
     if (!startDate || !endDate) {
@@ -71,30 +118,48 @@ export const FrEmployeeLeavePage: React.FC = () => {
       return;
     }
 
+    const isSelfSubmission = applicant.employeeId.toUpperCase() === callerEmpId.toUpperCase();
+    const finalStatus: 'APPROVED' | 'PENDING' =
+      (callerRole === 'FR_SUPER_ADMIN' || callerRole === 'FR_ADMIN') && !isSelfSubmission
+        ? initialStatus
+        : 'PENDING';
+
     const created = frEmployeeService.addLeave({
-      employeeId: emp.employeeId,
-      employeeName: emp.fullName,
-      department: emp.department,
+      employeeId: applicant.employeeId,
+      employeeName: applicant.employeeName,
+      department: applicant.department,
+      applicantRole: applicant.applicantRole,
       leaveType,
       startDate,
       endDate,
       reason: reason.trim() || 'Personal / General Leave',
-      status: initialStatus,
+      status: finalStatus,
     });
 
-    toast.success(`Leave request ${created.leaveCode} created for ${emp.fullName}!`);
+    toast.success(`Leave request ${created.leaveCode} submitted for ${applicant.employeeName}!`);
     loadData();
     setAddModalOpen(false);
     setReason('');
   };
 
-  const handleStatusChange = (id: string, newStatus: 'APPROVED' | 'REJECTED') => {
-    frEmployeeService.updateLeaveStatus(id, newStatus);
+  const handleStatusChange = (item: FrLeaveRequest, newStatus: 'APPROVED' | 'REJECTED') => {
+    const emp = employees.find((e) => e.employeeId.toUpperCase() === item.employeeId.toUpperCase());
+    const applicantRole = item.applicantRole
+      ? normalizeFrRole(item.applicantRole)
+      : inferFrRoleFromEmployee(emp);
+
+    if (!canApproveFrLeave(callerRole, callerEmpId, item.employeeId, applicantRole)) {
+      toast.error(`Only ${getRequiredApproverLabel(applicantRole)} can review this leave request.`);
+      return;
+    }
+
+    frEmployeeService.updateLeaveStatus(item.id, newStatus, callerName);
     toast.success(`Leave status updated to ${newStatus === 'APPROVED' ? 'Approved' : 'Rejected'}!`);
     loadData();
   };
 
   const handleDeleteLeave = (leave: FrLeaveRequest) => {
+    if (!isTopAdminOrHr) return;
     if (window.confirm(`Delete leave record ${leave.leaveCode} for ${leave.employeeName}?`)) {
       frEmployeeService.deleteLeave(leave.id);
       toast.success('Leave record removed.');
@@ -139,11 +204,14 @@ export const FrEmployeeLeavePage: React.FC = () => {
         </div>
 
         <button
-          onClick={() => setAddModalOpen(true)}
+          onClick={() => {
+            setSelectedEmpId(callerEmpId);
+            setAddModalOpen(true);
+          }}
           className="inline-flex items-center space-x-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl shadow-xs transition-colors cursor-pointer self-start sm:self-center"
         >
           <Plus className="w-4 h-4" />
-          <span>Apply / Add Leave Request</span>
+          <span>{isTopAdminOrHr ? 'Apply Self / Staff Leave' : 'Apply Self Leave'}</span>
         </button>
       </div>
 
@@ -304,6 +372,19 @@ export const FrEmployeeLeavePage: React.FC = () => {
                     label: item.leaveType,
                     color: 'bg-slate-100 text-slate-700 border-slate-200',
                   };
+                  const empObj = employees.find(
+                    (e) => e.employeeId.toUpperCase() === item.employeeId.toUpperCase()
+                  );
+                  const itemRole = item.applicantRole
+                    ? normalizeFrRole(item.applicantRole)
+                    : inferFrRoleFromEmployee(empObj);
+                  const canApproveThis = canApproveFrLeave(
+                    callerRole,
+                    callerEmpId,
+                    item.employeeId,
+                    itemRole
+                  );
+                  const approverLabel = getRequiredApproverLabel(itemRole);
 
                   return (
                     <tr key={item.id} className="hover:bg-slate-50/70 transition-colors">
@@ -374,29 +455,36 @@ export const FrEmployeeLeavePage: React.FC = () => {
                       </td>
 
                       <td className="px-5 py-3.5 text-right space-x-2">
-                        {item.status === 'PENDING' && (
+                        {item.status === 'PENDING' && canApproveThis && (
                           <>
                             <button
-                              onClick={() => handleStatusChange(item.id, 'APPROVED')}
+                              onClick={() => handleStatusChange(item, 'APPROVED')}
                               className="px-2.5 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-lg font-bold text-[11px] transition-colors cursor-pointer"
                             >
                               Approve
                             </button>
                             <button
-                              onClick={() => handleStatusChange(item.id, 'REJECTED')}
+                              onClick={() => handleStatusChange(item, 'REJECTED')}
                               className="px-2.5 py-1 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-lg font-bold text-[11px] transition-colors cursor-pointer"
                             >
                               Reject
                             </button>
                           </>
                         )}
-                        <button
-                          onClick={() => handleDeleteLeave(item)}
-                          title="Delete leave record"
-                          className="p-1 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer inline-flex items-center"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
+                        {item.status === 'PENDING' && !canApproveThis && (
+                          <span className="inline-block px-2 py-0.5 rounded bg-slate-100 text-slate-500 text-[10px] font-semibold">
+                            Waiting: {approverLabel}
+                          </span>
+                        )}
+                        {isTopAdminOrHr && (
+                          <button
+                            onClick={() => handleDeleteLeave(item)}
+                            title="Delete leave record"
+                            className="p-1 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer inline-flex items-center"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
                       </td>
                     </tr>
                   );
@@ -411,35 +499,39 @@ export const FrEmployeeLeavePage: React.FC = () => {
       <Modal
         isOpen={addModalOpen}
         onClose={() => setAddModalOpen(false)}
-        title="Apply / Add Finding Roots Staff Leave"
+        title={isTopAdminOrHr ? 'Apply Self / Finding Roots Leave' : 'Apply Self Leave Request'}
       >
         <form onSubmit={handleCreateLeave} className="space-y-4 text-xs">
           <div>
             <label className="block font-bold text-slate-700 mb-1">
-              Select Finding Roots Staff Member *
+              Staff Member *
             </label>
-            {employees.length === 0 ? (
-              <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg text-amber-800 text-xs">
-                No staff members found. Please add internal employees in the{' '}
-                <strong>Finding Roots Employee Directory</strong> first before submitting leave.
-              </div>
-            ) : (
+            {isTopAdminOrHr ? (
               <select
                 required
                 value={selectedEmpId}
                 onChange={(e) => setSelectedEmpId(e.target.value)}
                 className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 text-xs text-slate-800 bg-white font-medium"
               >
-                {employees.map((emp) => (
-                  <option key={emp.employeeId} value={emp.employeeId}>
-                    {emp.fullName} ({emp.employeeId}) &bull; {emp.department}
-                  </option>
-                ))}
+                <option value={callerEmpId}>
+                  {callerName} ({callerEmpId}) &bull; Self Leave
+                </option>
+                {employees
+                  .filter((emp) => emp.employeeId.toUpperCase() !== callerEmpId.toUpperCase())
+                  .map((emp) => (
+                    <option key={emp.employeeId} value={emp.employeeId}>
+                      {emp.fullName} ({emp.employeeId}) &bull; {emp.department}
+                    </option>
+                  ))}
               </select>
+            ) : (
+              <div className="px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-800">
+                {callerName} ({callerEmpId}) &bull; Approval goes to {getRequiredApproverLabel(callerRole)}
+              </div>
             )}
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className={`grid grid-cols-1 ${(callerRole === 'FR_SUPER_ADMIN' || callerRole === 'FR_ADMIN') && selectedEmpId.toUpperCase() !== callerEmpId.toUpperCase() ? 'sm:grid-cols-2' : ''} gap-3`}>
             <div>
               <label className="block font-bold text-slate-700 mb-1">
                 Leave Type *
@@ -459,21 +551,23 @@ export const FrEmployeeLeavePage: React.FC = () => {
               </select>
             </div>
 
-            <div>
-              <label className="block font-bold text-slate-700 mb-1">
-                Approval Decision *
-              </label>
-              <select
-                value={initialStatus}
-                onChange={(e) =>
-                  setInitialStatus(e.target.value as 'APPROVED' | 'PENDING')
-                }
-                className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 text-xs text-slate-800 bg-white font-medium"
-              >
-                <option value="APPROVED">Approve Immediately</option>
-                <option value="PENDING">Save as Pending Review</option>
-              </select>
-            </div>
+            {(callerRole === 'FR_SUPER_ADMIN' || callerRole === 'FR_ADMIN') && selectedEmpId.toUpperCase() !== callerEmpId.toUpperCase() && (
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">
+                  Approval Decision *
+                </label>
+                <select
+                  value={initialStatus}
+                  onChange={(e) =>
+                    setInitialStatus(e.target.value as 'APPROVED' | 'PENDING')
+                  }
+                  className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 text-xs text-slate-800 bg-white font-medium"
+                >
+                  <option value="APPROVED">Approve Immediately</option>
+                  <option value="PENDING">Save as Pending Review</option>
+                </select>
+              </div>
+            )}
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

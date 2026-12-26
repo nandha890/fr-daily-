@@ -476,7 +476,7 @@ export const UsersRbacPage: React.FC = () => {
 
       {/* 5. FILTER & SORT CONTROLS BAR */}
       <div className="bg-white p-3 rounded-xl border border-slate-200 flex flex-wrap items-center justify-between gap-2.5 text-xs">
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
           {/* Sort By Dropdown */}
           <select
             value={`${sortField}-${sortDirection}`}
@@ -485,7 +485,7 @@ export const UsersRbacPage: React.FC = () => {
               setSortField(field);
               setSortDirection(dir);
             }}
-            className="px-3 py-1.5 border border-slate-200 rounded-lg bg-white text-slate-700 font-medium focus:outline-none focus:ring-1 focus:ring-blue-500"
+            className="w-full sm:w-auto max-w-full px-3 py-1.5 border border-slate-200 rounded-lg bg-white text-slate-700 font-medium focus:outline-none focus:ring-1 focus:ring-blue-500"
           >
             <option value="name-asc">Sort: Name (A to Z)</option>
             <option value="name-desc">Sort: Name (Z to A)</option>
@@ -499,7 +499,7 @@ export const UsersRbacPage: React.FC = () => {
           <select
             value={clientFilter}
             onChange={(e) => setClientFilter(e.target.value)}
-            className="px-3 py-1.5 border border-slate-200 rounded-lg bg-white text-slate-700 font-medium focus:outline-none focus:ring-1 focus:ring-blue-500"
+            className="w-full sm:w-auto max-w-full px-3 py-1.5 border border-slate-200 rounded-lg bg-white text-slate-700 font-medium focus:outline-none focus:ring-1 focus:ring-blue-500"
           >
             <option value="ALL">All Companies</option>
             {Array.from(new Set(users.map((u) => u.companyName))).filter(Boolean).map((cName) => (
@@ -511,7 +511,7 @@ export const UsersRbacPage: React.FC = () => {
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="px-3 py-1.5 border border-slate-200 rounded-lg bg-white text-slate-700 font-medium focus:outline-none focus:ring-1 focus:ring-blue-500"
+            className="w-full sm:w-auto max-w-full px-3 py-1.5 border border-slate-200 rounded-lg bg-white text-slate-700 font-medium focus:outline-none focus:ring-1 focus:ring-blue-500"
           >
             <option value="ALL">All Statuses</option>
             <option value="Active">Active</option>
@@ -921,7 +921,7 @@ export const UsersRbacPage: React.FC = () => {
               <h4 className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
                 Account Information
               </h4>
-              <div className="grid grid-cols-2 gap-2.5 p-3.5 bg-slate-50/70 rounded-xl border border-slate-200 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 p-3.5 bg-slate-50/70 rounded-xl border border-slate-200 text-xs">
                 <div>
                   <span className="text-slate-400 text-[11px] block">Staff ID</span>
                   <p className="font-mono font-bold text-slate-800">{selectedUser.employeeId}</p>
@@ -984,7 +984,7 @@ export const UsersRbacPage: React.FC = () => {
               <h4 className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
                 Security Actions
               </h4>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <button
                   type="button"
                   onClick={() => toast.success(`Invitation email resent to ${selectedUser.email}!`)}

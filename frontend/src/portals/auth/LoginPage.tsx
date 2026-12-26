@@ -17,6 +17,7 @@ import { FindingRootsLogo } from '../../components/common/FindingRootsLogo';
 import { toast } from '../../components/common/Toast';
 import { clientEmployeeService } from '../../services/clientEmployeeService';
 import { captureAndCacheLoginLocation } from '../../utils/geofence';
+import { getFrLandingPath, normalizeFrRole } from '../../utils/frRoleAccess';
 
 export const LoginPage: React.FC = () => {
   const navigate = useNavigate();
@@ -176,8 +177,8 @@ export const LoginPage: React.FC = () => {
 
     // The backend validates the credentials and returns the user's role.
     // The application opens the respective portal automatically.
-    if (roles.some((r) => r.startsWith('FR_') || r === 'ROLE_FR_SUPER_ADMIN')) {
-      navigate('/portal/finding-roots/dashboard');
+    if (roles.some((r) => r.startsWith('FR_') || r.startsWith('ROLE_FR_'))) {
+      navigate(getFrLandingPath(normalizeFrRole(roles)));
     } else if (roles.includes('CLIENT_EMPLOYEE') || roles.includes('ROLE_CLIENT_EMPLOYEE')) {
       navigate('/portal/employee/overview');
     } else {

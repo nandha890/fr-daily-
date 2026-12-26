@@ -125,6 +125,7 @@ export const ClientsPage: React.FC = () => {
   // Slide-over modal state
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [isModuleModalOpen, setIsModuleModalOpen] = useState(false);
+  const [isDetailsModalOpen, setIsDetailsModalOpen] = useState(false);
 
   // New Client Form
   const [newCompany, setNewCompany] = useState({
@@ -343,7 +344,7 @@ export const ClientsPage: React.FC = () => {
         {/* Table Filter Tabs and Controls */}
         <div className="p-3.5 border-b border-slate-200 flex flex-col md:flex-row items-center justify-between gap-3">
           {/* Tabs: All, Active, Pending, Inactive */}
-          <div className="flex items-center space-x-1 bg-slate-100/80 p-1 rounded-lg">
+          <div className="flex flex-wrap items-center gap-1 bg-slate-100/80 p-1 rounded-lg max-w-full">
             {(['All', 'Active', 'Pending', 'Inactive'] as const).map((tab) => {
               const count =
                 tab === 'All'
@@ -368,12 +369,12 @@ export const ClientsPage: React.FC = () => {
             })}
           </div>
 
-          <div className="flex items-center space-x-3 w-full md:w-auto">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3 w-full md:w-auto">
             {/* Filter by Tier */}
             <select
               value={tierFilter}
               onChange={(e) => setTierFilter(e.target.value)}
-              className="px-3 py-1.5 text-xs border border-slate-200 rounded-lg bg-white text-slate-700"
+              className="w-full sm:w-auto max-w-full px-3 py-1.5 text-xs border border-slate-200 rounded-lg bg-white text-slate-700"
             >
               <option value="ALL">All Plans (Enterprise, Premium, Essential)</option>
               <option value="enterprise">Enterprise Plus</option>
@@ -429,7 +430,10 @@ export const ClientsPage: React.FC = () => {
                   return (
                   <tr
                     key={client.id}
-                    onClick={() => setSelectedClient(client)}
+                    onClick={() => {
+                      setSelectedClient(client);
+                      setIsDetailsModalOpen(true);
+                    }}
                     className={`cursor-pointer transition-colors ${
                       isSelected
                         ? 'bg-blue-50/60 font-medium'
@@ -520,8 +524,12 @@ export const ClientsPage: React.FC = () => {
                         </button>
                       ) : (
                         <button
-                          onClick={() => setSelectedClient(client)}
-                          className="px-2.5 py-1 bg-blue-50 text-blue-700 hover:bg-blue-100 font-bold rounded text-[11px] border border-blue-200"
+                          type="button"
+                          onClick={() => {
+                            setSelectedClient(client);
+                            setIsDetailsModalOpen(true);
+                          }}
+                          className="px-2.5 py-1 bg-blue-50 text-blue-700 hover:bg-blue-100 font-bold rounded text-[11px] border border-blue-200 cursor-pointer"
                         >
                           View Details
                         </button>
@@ -548,7 +556,7 @@ export const ClientsPage: React.FC = () => {
         {/* Pagination Footer */}
         <div className="p-3 bg-slate-50/80 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
           <span>Displaying 1-{filteredClients.length} of {clients.length} Companies | Rows per page: 10</span>
-          <div className="flex items-center space-x-1">
+          <div className="flex flex-wrap items-center justify-center gap-1">
             <button className="px-2 py-0.5 rounded border border-slate-200 bg-white text-slate-600 hover:bg-slate-50">
               &lt;
             </button>
@@ -819,7 +827,7 @@ export const ClientsPage: React.FC = () => {
 
                 <div className="space-y-1.5 pt-1">
                   <span className="block font-semibold text-slate-700 text-[11px]">Included Features:</span>
-                  <div className="grid grid-cols-3 gap-2">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                     <label className="flex items-center space-x-1.5 text-[11px]">
                       <input type="checkbox" defaultChecked className="rounded text-blue-600" />
                       <span>Attendance &amp; Location</span>
@@ -920,7 +928,7 @@ export const ClientsPage: React.FC = () => {
 
             <div className="pt-2 border-t border-slate-100">
               <span className="block font-bold text-slate-800 mb-2">Feature Toggles</span>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 {Object.entries(selectedClient.modules).map(([modKey, isEnabled]) => (
                   <button
                     key={modKey}
@@ -969,6 +977,111 @@ export const ClientsPage: React.FC = () => {
                 className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-lg shadow-sm"
               >
                 Save Changes
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
+
+      {/* 7. COMPANY DETAILS MODAL */}
+      {selectedClient && (
+        <Modal
+          isOpen={isDetailsModalOpen}
+          onClose={() => setIsDetailsModalOpen(false)}
+          title={selectedClient.name}
+          subtitle={`${selectedClient.industry} • Company ID: ${selectedClient.id}`}
+          maxWidth="lg"
+        >
+          <div className="space-y-4 text-xs">
+            <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center space-x-3">
+                <div
+                  className={`w-11 h-11 rounded-xl ${selectedClient.logoBg} text-white font-bold flex items-center justify-center text-sm shrink-0`}
+                >
+                  {selectedClient.logoText}
+                </div>
+                <div>
+                  <h4 className="font-bold text-slate-900 text-sm">{selectedClient.name}</h4>
+                  <p className="text-[11px] text-slate-500">
+                    {selectedClient.plan} &bull; {selectedClient.workforceCount} Employees
+                  </p>
+                </div>
+              </div>
+              <span
+                className={`px-2.5 py-1 rounded-full text-[11px] font-bold border ${
+                  selectedClient.status === 'Active'
+                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                    : selectedClient.status === 'Pending'
+                    ? 'bg-amber-50 text-amber-700 border-amber-200'
+                    : 'bg-slate-100 text-slate-600 border-slate-200'
+                }`}
+              >
+                {selectedClient.status}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="p-3 rounded-lg border border-slate-200/80 bg-white">
+                <span className="text-[10px] font-bold uppercase text-slate-400 block">Main Contact</span>
+                <span className="font-bold text-slate-900 mt-0.5 block">{selectedClient.contactName}</span>
+                <span className="text-[11px] text-slate-500 break-all">{selectedClient.contactEmail}</span>
+              </div>
+              <div className="p-3 rounded-lg border border-slate-200/80 bg-white">
+                <span className="text-[10px] font-bold uppercase text-slate-400 block">Phone &amp; Domain</span>
+                <span className="font-bold text-slate-900 mt-0.5 block">{selectedClient.contactPhone}</span>
+                <span className="text-[11px] text-slate-500">{selectedClient.domain}</span>
+              </div>
+              <div className="p-3 rounded-lg border border-slate-200/80 bg-white">
+                <span className="text-[10px] font-bold uppercase text-slate-400 block">Database Storage</span>
+                <span className="font-mono font-bold text-slate-800 mt-0.5 block break-all">
+                  {selectedClient.databasePartition}
+                </span>
+                <span className="text-[11px] text-slate-500">Region: {selectedClient.region}</span>
+              </div>
+              <div className="p-3 rounded-lg border border-slate-200/80 bg-white">
+                <span className="text-[10px] font-bold uppercase text-slate-400 block">Plan &amp; Staff Limit</span>
+                <span className="font-bold text-blue-700 mt-0.5 block">{selectedClient.plan}</span>
+                <span className="text-[11px] text-slate-500">
+                  Using {selectedClient.workforceCount} of {selectedClient.maxSeats.toLocaleString()} seats
+                </span>
+              </div>
+            </div>
+
+            <div className="space-y-2 pt-1">
+              <span className="block font-bold text-slate-800">Active Modules</span>
+              <div className="flex flex-wrap gap-1.5">
+                {Object.entries(selectedClient.modules).map(([modKey, isEnabled]) => (
+                  <span
+                    key={modKey}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold capitalize border ${
+                      isEnabled
+                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                        : 'bg-slate-50 text-slate-400 border-slate-200'
+                    }`}
+                  >
+                    {modKey}: {isEnabled ? 'On' : 'Off'}
+                  </span>
+                ))}
+              </div>
+            </div>
+
+            <div className="pt-4 border-t border-slate-100 flex flex-wrap justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setIsDetailsModalOpen(false);
+                  setIsModuleModalOpen(true);
+                }}
+                className="px-3.5 py-2 bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold rounded-lg border border-blue-200 cursor-pointer"
+              >
+                Change Plan &amp; Modules
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsDetailsModalOpen(false)}
+                className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white font-bold rounded-lg cursor-pointer"
+              >
+                Close
               </button>
             </div>
           </div>

@@ -41,24 +41,34 @@ import {
   FrTeamAccessEntry
 } from '../../../services/frEmployeeService';
 import { useDateFormat, formatDisplayDate } from '../../../utils/dateFormat';
+import {
+  canMonitorFrEmployee,
+  getStoredFrUser,
+  inferFrRoleFromEmployee,
+  normalizeFrRole,
+  FrCanonicalRole
+} from '../../../utils/frRoleAccess';
 
 const FR_INTERNAL_ROLES = [
+  'Finding Roots Manager',
+  'Finding Roots HR Manager',
+  'Finding Roots Reporting Manager',
+  'Finding Roots Employee',
+  'Operations Administrator',
+  'Technical Support Engineer',
   'Software Developer',
   'Tech Lead / DevOps',
   'QA / Test Engineer',
-  'Platform Administrator',
-  'HR Operations Specialist',
-  'Technical Support Specialist',
   'Full Stack Engineer',
 ];
 
 const FR_PERMISSION_LABELS: { key: string; label: string }[] = [
   { key: 'ATTENDANCE', label: 'Attendance & Shifts' },
   { key: 'LEAVES', label: 'Leave Requests' },
-  { key: 'TASKS', label: 'Task Management' },
-  { key: 'TRAINING', label: 'Train & Accelerate' },
   { key: 'PAYROLL', label: 'Payroll & Payslips' },
+  { key: 'TRAINING', label: 'Train & Accelerate' },
   { key: 'POLICIES', label: 'HR Policies' },
+  { key: 'TASKS', label: 'Task Management' },
 ];
 
 // ============================================================================
@@ -66,6 +76,11 @@ const FR_PERMISSION_LABELS: { key: string; label: string }[] = [
 // ============================================================================
 export const FrPerformancePage: React.FC = () => {
   const dateFmt = useDateFormat();
+  const frUser = getStoredFrUser();
+  const callerRole = normalizeFrRole(frUser.roles);
+  const callerEmpId = frUser.employeeId || 'FR-ADM-01';
+  const canEvaluate = callerRole !== 'FR_EMPLOYEE' && callerRole !== 'FR_TECH_LOGIN';
+
   const [employees, setEmployees] = useState<FrEmployee[]>([]);
   const [reviews, setReviews] = useState<FrPerformanceReview[]>([]);
   const [selectedReview, setSelectedReview] = useState<FrPerformanceReview | null>(null);
@@ -82,12 +97,25 @@ export const FrPerformancePage: React.FC = () => {
   const [initialScore, setInitialScore] = useState('4.5');
 
   const loadData = () => {
-    const empList = frEmployeeService.getEmployees();
-    setEmployees(empList);
-    if (empList.length > 0 && !selectedEmpId) {
-      setSelectedEmpId(empList[0].employeeId);
+    const allEmps = frEmployeeService.getEmployees();
+    const roleMap = new Map<string, FrCanonicalRole>();
+    allEmps.forEach((e) => roleMap.set(e.employeeId.toUpperCase(), inferFrRoleFromEmployee(e)));
+
+    const visibleEmps = allEmps.filter((e) =>
+      canMonitorFrEmployee(callerRole, callerEmpId, e.employeeId, inferFrRoleFromEmployee(e))
+    );
+    setEmployees(visibleEmps);
+    if (visibleEmps.length > 0 && !selectedEmpId) {
+      setSelectedEmpId(visibleEmps[0].employeeId);
     }
-    setReviews(frEmployeeService.getPerformanceReviews());
+
+    const allReviews = frEmployeeService.getPerformanceReviews();
+    const visibleReviews = allReviews.filter((r) => {
+      if (r.employeeId.toUpperCase() === callerEmpId.toUpperCase()) return true;
+      const targetRole = roleMap.get(r.employeeId.toUpperCase()) || 'FR_EMPLOYEE';
+      return canMonitorFrEmployee(callerRole, callerEmpId, r.employeeId, targetRole);
+    });
+    setReviews(visibleReviews);
   };
 
   useEffect(() => {
@@ -205,13 +233,15 @@ export const FrPerformancePage: React.FC = () => {
           </p>
         </div>
 
-        <button
-          onClick={() => setIsAddCycleOpen(true)}
-          className="inline-flex items-center space-x-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl shadow-xs cursor-pointer self-start sm:self-center"
-        >
-          <Plus className="w-4 h-4" />
-          <span>Start Appraisal Cycle</span>
-        </button>
+        {canEvaluate && (
+          <button
+            onClick={() => setIsAddCycleOpen(true)}
+            className="inline-flex items-center space-x-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl shadow-xs cursor-pointer self-start sm:self-center"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Start Appraisal Cycle</span>
+          </button>
+        )}
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -334,18 +364,22 @@ export const FrPerformancePage: React.FC = () => {
                     </td>
                     <td className="px-4 py-3 text-slate-500">{formatDisplayDate(rev.updatedAt, dateFmt)}</td>
                     <td className="px-4 py-3 text-right">
-                      <button
-                        onClick={() => {
-                          setSelectedReview(rev);
-                          setEditScore(rev.score.split('/')[0].trim() || '4.5');
-                          setEditStatus(rev.status);
-                          setEditPromotion(rev.promotionStatus || 'Keep Same Role');
-                          setEditFeedback(rev.feedback || '');
-                        }}
-                        className="px-3 py-1 bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold rounded-lg cursor-pointer"
-                      >
-                        Evaluate
-                      </button>
+                      {canEvaluate ? (
+                        <button
+                          onClick={() => {
+                            setSelectedReview(rev);
+                            setEditScore(rev.score.split('/')[0].trim() || '4.5');
+                            setEditStatus(rev.status);
+                            setEditPromotion(rev.promotionStatus || 'Keep Same Role');
+                            setEditFeedback(rev.feedback || '');
+                          }}
+                          className="px-3 py-1 bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold rounded-lg cursor-pointer"
+                        >
+                          Evaluate
+                        </button>
+                      ) : (
+                        <span className="text-[11px] text-slate-400 font-medium">View Only</span>
+                      )}
                     </td>
                   </tr>
                 ))
@@ -384,7 +418,7 @@ export const FrPerformancePage: React.FC = () => {
       {/* Evaluate Modal */}
       <Modal isOpen={Boolean(selectedReview)} onClose={() => setSelectedReview(null)} title={`Evaluate: ${selectedReview?.employeeName || ''}`}>
         <form onSubmit={handleSaveEvaluation} className="space-y-3 text-xs">
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block font-bold text-slate-700 mb-1">Score (out of 5.0)</label>
               <input type="number" step="0.1" min="1" max="5" value={editScore} onChange={(e) => setEditScore(e.target.value)} className="w-full px-3 py-2 border border-slate-300 rounded-lg" />
@@ -423,6 +457,10 @@ export const FrPerformancePage: React.FC = () => {
 // 2. FINDING ROOTS TRAIN & ACCELERATE PAGE (With URL Box & Word/PDF Uploads)
 // ============================================================================
 export const FrTrainAcceleratePage: React.FC = () => {
+  const frUser = getStoredFrUser();
+  const callerRole = normalizeFrRole(frUser.roles);
+  const canManageTraining = callerRole !== 'FR_EMPLOYEE' && callerRole !== 'FR_TECH_LOGIN';
+
   const [courses, setCourses] = useState<FrTrainingCourse[]>([]);
   const [employees, setEmployees] = useState<FrEmployee[]>([]);
 
@@ -595,13 +633,15 @@ export const FrTrainAcceleratePage: React.FC = () => {
           </p>
         </div>
 
-        <button
-          onClick={openAddModal}
-          className="inline-flex items-center space-x-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl shadow-xs cursor-pointer self-start sm:self-center"
-        >
-          <Plus className="w-4 h-4" />
-          <span>Add Training Module</span>
-        </button>
+        {canManageTraining && (
+          <button
+            onClick={openAddModal}
+            className="inline-flex items-center space-x-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl shadow-xs cursor-pointer self-start sm:self-center"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Add Training Module</span>
+          </button>
+        )}
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -640,22 +680,24 @@ export const FrTrainAcceleratePage: React.FC = () => {
                     </span>
                     <h3 className="text-sm font-bold text-slate-900 mt-2">{course.title}</h3>
                   </div>
-                  <div className="flex items-center gap-1">
-                    <button
-                      onClick={() => openEditModal(course)}
-                      className="p-1.5 text-slate-400 hover:text-blue-600 rounded-lg hover:bg-blue-50"
-                      title="Edit module"
-                    >
-                      <Pencil className="w-3.5 h-3.5" />
-                    </button>
-                    <button
-                      onClick={() => handleDeleteCourse(course.id)}
-                      className="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg hover:bg-rose-50"
-                      title="Delete module"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
+                  {canManageTraining && (
+                    <div className="flex items-center gap-1">
+                      <button
+                        onClick={() => openEditModal(course)}
+                        className="p-1.5 text-slate-400 hover:text-blue-600 rounded-lg hover:bg-blue-50"
+                        title="Edit module"
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        onClick={() => handleDeleteCourse(course.id)}
+                        className="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg hover:bg-rose-50"
+                        title="Delete module"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  )}
                 </div>
                 <p className="text-xs text-slate-600 leading-relaxed">{course.description}</p>
                 <TrainingMaterialsSection courseUrl={course.courseUrl} attachments={course.attachments} />
@@ -692,7 +734,7 @@ export const FrTrainAcceleratePage: React.FC = () => {
             <label className="block font-bold text-slate-700 mb-1">Training Title *</label>
             <input type="text" required value={title} onChange={(e) => setTitle(e.target.value)} className="w-full px-3 py-2 border border-slate-300 rounded-lg" placeholder="e.g. Platform Security & Support Guide" />
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block font-bold text-slate-700 mb-1">Category</label>
               <select value={category} onChange={(e) => setCategory(e.target.value)} className="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white">
@@ -787,19 +829,33 @@ export const FrTrainAcceleratePage: React.FC = () => {
 // ============================================================================
 export const FrExitAlumniPage: React.FC = () => {
   const dateFmt = useDateFormat();
+  const frUser = getStoredFrUser();
+  const callerRole = normalizeFrRole(frUser.roles);
+  const callerEmpId = (frUser.employeeId || 'FR-ADM-01').trim();
+  const isSelfOnlyExit = callerRole === 'FR_EMPLOYEE' || callerRole === 'FR_TECH_LOGIN';
+
   const [exits, setExits] = useState<FrExitRecord[]>([]);
   const [employees, setEmployees] = useState<FrEmployee[]>([]);
   const [recordOpen, setRecordOpen] = useState(false);
+  const [selfExitOpen, setSelfExitOpen] = useState(false);
   const [selectedExit, setSelectedExit] = useState<FrExitRecord | null>(null);
 
   const [empId, setEmpId] = useState('');
   const [lastDay, setLastDay] = useState(new Date().toISOString().split('T')[0]);
   const [reason, setReason] = useState('Personal reasons');
+  const [selfLastDay, setSelfLastDay] = useState(() => {
+    const d = new Date();
+    d.setDate(d.getDate() + 30);
+    return d.toISOString().split('T')[0];
+  });
+  const [selfReason, setSelfReason] = useState('Personal reasons');
 
   const loadData = () => {
     const empList = frEmployeeService.getEmployees();
     setEmployees(empList);
-    if (empList.length > 0 && !empId) {
+    if (isSelfOnlyExit) {
+      setEmpId(callerEmpId);
+    } else if (empList.length > 0 && !empId) {
       setEmpId(empList[0].employeeId);
     }
     setExits(frEmployeeService.getExitRecords());
@@ -809,22 +865,46 @@ export const FrExitAlumniPage: React.FC = () => {
     loadData();
   }, []);
 
-  const handleRecordExit = (e: React.FormEvent) => {
+  const isOwnRecord = (ex?: FrExitRecord | null) => {
+    if (!ex) return false;
+    if (ex.employeeId && ex.employeeId.trim().toLowerCase() === callerEmpId.toLowerCase()) return true;
+    const nameLower = (frUser.fullName || '').trim().toLowerCase();
+    return Boolean(nameLower && ex.name && ex.name.trim().toLowerCase() === nameLower);
+  };
+
+  const myExitRecord = useMemo(() => exits.find((ex) => isOwnRecord(ex)) || null, [exits, callerEmpId, frUser.fullName]);
+
+  const visibleExits = useMemo(() => {
+    if (!isSelfOnlyExit) return exits;
+    return exits.filter((ex) => isOwnRecord(ex));
+  }, [exits, isSelfOnlyExit, callerEmpId, frUser.fullName]);
+
+  const handleRecordExit = (e: React.FormEvent, forceSelf = false) => {
     e.preventDefault();
-    const emp = employees.find((x) => x.employeeId === empId);
-    if (!emp) {
+    const targetEmpId = isSelfOnlyExit || forceSelf ? callerEmpId : empId;
+    const emp = employees.find(
+      (x) => x.employeeId.trim().toLowerCase() === targetEmpId.trim().toLowerCase()
+    );
+    if (!emp && !isSelfOnlyExit && !forceSelf) {
       toast.error('Please select an internal staff member.');
       return;
     }
+    if ((isSelfOnlyExit || forceSelf) && myExitRecord && myExitRecord.status === 'Serving Notice') {
+      toast.info('Your exit clearance request is already active.');
+      setRecordOpen(false);
+      setSelfExitOpen(false);
+      return;
+    }
+    const useSelfFields = isSelfOnlyExit || forceSelf;
     const created: FrExitRecord = {
       id: `FR-EXT-${Date.now().toString().slice(-4)}`,
-      employeeId: emp.employeeId,
-      name: emp.fullName,
-      role: emp.designation || emp.role,
-      department: emp.department,
+      employeeId: emp?.employeeId || callerEmpId,
+      name: emp?.fullName || frUser.fullName || 'Finding Roots Employee',
+      role: emp?.designation || emp?.role || frUser.designation || 'Finding Roots Employee',
+      department: emp?.department || frUser.department || 'Engineering & Development',
       resignationDate: new Date().toISOString().split('T')[0],
-      lastWorkingDay: lastDay,
-      reason: reason.trim() || 'Resigned',
+      lastWorkingDay: forceSelf ? selfLastDay : lastDay,
+      reason: (forceSelf ? selfReason : reason).trim() || 'Resigned',
       assetReturned: false,
       duesCleared: false,
       handoverDone: false,
@@ -835,13 +915,22 @@ export const FrExitAlumniPage: React.FC = () => {
     frEmployeeService.saveExitRecords(next);
     setExits(next);
     setRecordOpen(false);
-    toast.success(`Resignation recorded for ${emp.fullName}.`);
+    setSelfExitOpen(false);
+    toast.success(
+      useSelfFields
+        ? 'Your exit clearance request has been submitted for HR & Manager review.'
+        : `Resignation recorded for ${created.name}.`
+    );
   };
 
   const handleToggleChecklist = (
     exitRec: FrExitRecord,
     field: 'assetReturned' | 'duesCleared' | 'handoverDone' | 'relievingLetterIssued'
   ) => {
+    if (isSelfOnlyExit || (isOwnRecord(exitRec) && callerRole !== 'FR_SUPER_ADMIN')) {
+      toast.error('HR or Super Admin must sign off your personal clearance steps.');
+      return;
+    }
     const next = exits.map((item) => {
       if (item.id !== exitRec.id) return item;
       const updated = { ...item, [field]: !item[field] };
@@ -871,8 +960,8 @@ export const FrExitAlumniPage: React.FC = () => {
     toast.success('Exit clearance step updated and synced.');
   };
 
-  const noticeCount = exits.filter((a) => a.status === 'Serving Notice').length;
-  const completedCount = exits.filter((a) => a.status === 'Completed').length;
+  const noticeCount = visibleExits.filter((a) => a.status === 'Serving Notice').length;
+  const completedCount = visibleExits.filter((a) => a.status === 'Completed').length;
 
   return (
     <div className="space-y-6">
@@ -880,29 +969,84 @@ export const FrExitAlumniPage: React.FC = () => {
         <div>
           <div className="flex items-center space-x-2 text-xs font-semibold text-slate-500 uppercase tracking-wider">
             <UserMinus className="w-4 h-4 text-rose-600" />
-            <span>Finding Roots Staff Management</span>
+            <span>{isSelfOnlyExit ? 'My Offboarding & Handover' : 'Finding Roots Staff Management'}</span>
           </div>
           <h1 className="text-2xl font-bold text-slate-900 tracking-tight mt-1">Exit &amp; Alumni</h1>
           <p className="text-xs text-slate-500 mt-0.5">
-            Track resignations, laptop/asset return, and final exit clearance for Finding Roots staff.
+            {isSelfOnlyExit
+              ? 'View your exit status, request offboarding clearance, and track asset & handover steps.'
+              : 'Track resignations, laptop/asset return, and final exit clearance for Finding Roots staff.'}
           </p>
         </div>
 
-        <button
-          onClick={() => setRecordOpen(true)}
-          className="inline-flex items-center space-x-2 px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold rounded-xl shadow-xs cursor-pointer self-start sm:self-center"
-        >
-          <Plus className="w-4 h-4" />
-          <span>Record Resignation</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-center">
+          {!isSelfOnlyExit && (
+            <button
+              onClick={() => setSelfExitOpen(true)}
+              disabled={myExitRecord?.status === 'Serving Notice'}
+              className="inline-flex items-center space-x-2 px-3.5 py-2 bg-slate-900 hover:bg-slate-800 disabled:bg-slate-300 disabled:cursor-not-allowed text-white text-xs font-bold rounded-xl shadow-xs cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>{myExitRecord?.status === 'Serving Notice' ? 'My Exit Active' : 'Request My Exit'}</span>
+            </button>
+          )}
+          <button
+            onClick={() => setRecordOpen(true)}
+            disabled={isSelfOnlyExit && myExitRecord?.status === 'Serving Notice'}
+            className="inline-flex items-center space-x-2 px-4 py-2 bg-rose-600 hover:bg-rose-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white text-xs font-bold rounded-xl shadow-xs cursor-pointer"
+          >
+            <Plus className="w-4 h-4" />
+            <span>
+              {isSelfOnlyExit
+                ? myExitRecord?.status === 'Serving Notice'
+                  ? 'Exit Request Active'
+                  : 'Request Exit Clearance'
+                : 'Record Resignation'}
+            </span>
+          </button>
+        </div>
       </div>
+
+      {!isSelfOnlyExit && (
+        <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+              My Exit &amp; Alumni Status ({frUser.fullName || callerEmpId} &bull; {callerEmpId})
+            </p>
+            {myExitRecord ? (
+              <p className="text-xs font-semibold text-slate-800 mt-1">
+                Status: <span className="text-amber-700 font-bold">{myExitRecord.status}</span> &bull; Last Working Day:{' '}
+                <span className="font-mono">{formatDisplayDate(myExitRecord.lastWorkingDay, dateFmt)}</span> &bull;{' '}
+                {[myExitRecord.assetReturned, myExitRecord.duesCleared, myExitRecord.handoverDone, myExitRecord.relievingLetterIssued].filter(Boolean).length}/4 steps cleared
+              </p>
+            ) : (
+              <p className="text-xs text-slate-600 mt-1">
+                Status: <span className="text-emerald-700 font-bold">Active</span> &bull; No self-exit request submitted.
+              </p>
+            )}
+          </div>
+          {myExitRecord && (
+            <button
+              type="button"
+              onClick={() => setSelectedExit(myExitRecord)}
+              className="px-3 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-bold rounded-lg border border-blue-200 self-start sm:self-auto cursor-pointer"
+            >
+              View My Checklist
+            </button>
+          )}
+        </div>
+      )}
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs flex items-center justify-between">
           <div>
-            <p className="text-xs font-semibold text-slate-500">Serving Notice</p>
+            <p className="text-xs font-semibold text-slate-500">
+              {isSelfOnlyExit ? 'Notice Requests' : 'Serving Notice'}
+            </p>
             <p className="text-2xl font-bold text-amber-600 mt-1 font-mono">{noticeCount}</p>
-            <p className="text-[11px] text-amber-600 font-semibold mt-0.5">Working notice days</p>
+            <p className="text-[11px] text-amber-600 font-semibold mt-0.5">
+              {isSelfOnlyExit ? 'Pending clearance' : 'Working notice days'}
+            </p>
           </div>
           <div className="w-10 h-10 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center">
             <Clock className="w-5 h-5" />
@@ -922,9 +1066,17 @@ export const FrExitAlumniPage: React.FC = () => {
 
         <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs flex items-center justify-between">
           <div>
-            <p className="text-xs font-semibold text-slate-500">Alumni Records</p>
-            <p className="text-2xl font-bold text-blue-600 mt-1 font-mono">{exits.length}</p>
-            <p className="text-[11px] text-slate-400 mt-0.5">Finding Roots exit records</p>
+            <p className="text-xs font-semibold text-slate-500">
+              {isSelfOnlyExit ? 'My Employment Status' : 'Alumni Records'}
+            </p>
+            <p className="text-2xl font-bold text-blue-600 mt-1 font-mono">
+              {isSelfOnlyExit
+                ? visibleExits[0]?.status || 'Active'
+                : visibleExits.length}
+            </p>
+            <p className="text-[11px] text-slate-400 mt-0.5">
+              {isSelfOnlyExit ? `${frUser.fullName || callerEmpId}` : 'Finding Roots exit records'}
+            </p>
           </div>
           <div className="w-10 h-10 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center">
             <Award className="w-5 h-5" />
@@ -945,14 +1097,16 @@ export const FrExitAlumniPage: React.FC = () => {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {exits.length === 0 ? (
+              {visibleExits.length === 0 ? (
                 <tr>
                   <td colSpan={5} className="px-4 py-8 text-center text-slate-400">
-                    No internal resignations or alumni exits recorded. All current Finding Roots staff are active.
+                    {isSelfOnlyExit
+                      ? 'You have no active exit requests. Your employment status with Finding Roots is Active.'
+                      : 'No internal resignations or alumni exits recorded. All current Finding Roots staff are active.'}
                   </td>
                 </tr>
               ) : (
-                exits.map((ex) => (
+                visibleExits.map((ex) => (
                   <tr key={ex.id} className="hover:bg-slate-50/60">
                     <td className="px-4 py-3">
                       <p className="font-bold text-slate-900">{ex.name}</p>
@@ -991,16 +1145,31 @@ export const FrExitAlumniPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Record Resignation Modal */}
-      <Modal isOpen={recordOpen} onClose={() => setRecordOpen(false)} title="Record Staff Resignation">
+      {/* Record Resignation / Request Exit Modal */}
+      <Modal
+        isOpen={recordOpen}
+        onClose={() => setRecordOpen(false)}
+        title={isSelfOnlyExit ? 'Request Exit Clearance' : 'Record Staff Resignation'}
+      >
         <form onSubmit={handleRecordExit} className="space-y-3 text-xs">
           <div>
-            <label className="block font-bold text-slate-700 mb-1">Select Staff Member</label>
-            <select value={empId} onChange={(e) => setEmpId(e.target.value)} className="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white">
-              {employees.map((e) => (
-                <option key={e.employeeId} value={e.employeeId}>{e.fullName} ({e.employeeId})</option>
-              ))}
-            </select>
+            <label className="block font-bold text-slate-700 mb-1">
+              {isSelfOnlyExit ? 'Employee' : 'Select Staff Member'}
+            </label>
+            {isSelfOnlyExit ? (
+              <input
+                type="text"
+                disabled
+                value={`${frUser.fullName || 'Finding Roots Employee'} (${callerEmpId})`}
+                className="w-full px-3 py-2 border border-slate-200 rounded-lg bg-slate-50 text-slate-600 font-semibold"
+              />
+            ) : (
+              <select value={empId} onChange={(e) => setEmpId(e.target.value)} className="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white">
+                {employees.map((e) => (
+                  <option key={e.employeeId} value={e.employeeId}>{e.fullName} ({e.employeeId})</option>
+                ))}
+              </select>
+            )}
           </div>
           <div>
             <label className="block font-bold text-slate-700 mb-1">Last Working Day</label>
@@ -1012,44 +1181,95 @@ export const FrExitAlumniPage: React.FC = () => {
           </div>
           <div className="flex justify-end gap-2 pt-2">
             <button type="button" onClick={() => setRecordOpen(false)} className="px-4 py-2 border border-slate-200 rounded-lg font-semibold">Cancel</button>
-            <button type="submit" className="px-4 py-2 bg-rose-600 text-white font-bold rounded-lg">Save Resignation</button>
+            <button type="submit" className="px-4 py-2 bg-rose-600 text-white font-bold rounded-lg">
+              {isSelfOnlyExit ? 'Submit Request' : 'Save Resignation'}
+            </button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Record Self-Exit Modal (Managers / HR / RM / Admin) */}
+      <Modal
+        isOpen={selfExitOpen}
+        onClose={() => setSelfExitOpen(false)}
+        title="Request My Exit Clearance"
+      >
+        <form onSubmit={(e) => handleRecordExit(e, true)} className="space-y-3 text-xs">
+          <div>
+            <label className="block font-bold text-slate-700 mb-1">Signed-In Staff Member</label>
+            <input
+              type="text"
+              disabled
+              value={`${frUser.fullName || callerEmpId} (${callerEmpId})`}
+              className="w-full px-3 py-2 border border-slate-200 rounded-lg bg-slate-50 text-slate-600 font-semibold"
+            />
+          </div>
+          <div>
+            <label className="block font-bold text-slate-700 mb-1">Intended Last Working Day</label>
+            <input
+              type="date"
+              value={selfLastDay}
+              onChange={(e) => setSelfLastDay(e.target.value)}
+              className="w-full px-3 py-2 border border-slate-300 rounded-lg"
+            />
+          </div>
+          <div>
+            <label className="block font-bold text-slate-700 mb-1">Reason</label>
+            <input
+              type="text"
+              value={selfReason}
+              onChange={(e) => setSelfReason(e.target.value)}
+              className="w-full px-3 py-2 border border-slate-300 rounded-lg"
+            />
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <button type="button" onClick={() => setSelfExitOpen(false)} className="px-4 py-2 border border-slate-200 rounded-lg font-semibold">Cancel</button>
+            <button type="submit" className="px-4 py-2 bg-rose-600 text-white font-bold rounded-lg">Submit My Exit Request</button>
           </div>
         </form>
       </Modal>
 
       {/* Exit Clearance Checklist Modal */}
       <Modal isOpen={Boolean(selectedExit)} onClose={() => setSelectedExit(null)} title={`Exit Checklist: ${selectedExit?.name || ''}`}>
-        {selectedExit && (
-          <div className="space-y-3 text-xs">
-            <p className="text-slate-600">
-              Complete all 4 steps below to finalize exit clearance (automatically marks staff Inactive in Employee Directory).
-            </p>
-            {[
-              { key: 'assetReturned' as const, label: 'Work Laptop, ID Card & Access Returned' },
-              { key: 'duesCleared' as const, label: 'Final Salary & Dues Cleared' },
-              { key: 'handoverDone' as const, label: 'Project & Task Handover Completed' },
-              { key: 'relievingLetterIssued' as const, label: 'Experience & Relieving Letter Issued' },
-            ].map((step) => {
-              const checked = selectedExit[step.key];
-              return (
-                <button
-                  key={step.key}
-                  type="button"
-                  onClick={() => handleToggleChecklist(selectedExit, step.key)}
-                  className={`w-full p-3 rounded-xl border text-left flex items-center justify-between cursor-pointer ${
-                    checked ? 'bg-emerald-50 border-emerald-200 text-emerald-900 font-bold' : 'bg-slate-50 border-slate-200 text-slate-700'
-                  }`}
-                >
-                  <span>{step.label}</span>
-                  <span className="font-mono">{checked ? '✓ Done' : 'Pending'}</span>
-                </button>
-              );
-            })}
-            <div className="flex justify-end pt-2">
-              <button onClick={() => setSelectedExit(null)} className="px-4 py-1.5 border border-slate-200 rounded-lg font-semibold">Close</button>
+        {selectedExit && (() => {
+          const isChecklistReadOnly = isSelfOnlyExit || (isOwnRecord(selectedExit) && callerRole !== 'FR_SUPER_ADMIN');
+          return (
+            <div className="space-y-3 text-xs">
+              <p className="text-slate-600">
+                {isChecklistReadOnly
+                  ? 'Track your 4 offboarding steps below. HR and leadership will mark each step complete.'
+                  : 'Complete all 4 steps below to finalize exit clearance (automatically marks staff Inactive in Employee Directory).'}
+              </p>
+              {[
+                { key: 'assetReturned' as const, label: 'Work Laptop, ID Card & Access Returned' },
+                { key: 'duesCleared' as const, label: 'Final Salary & Dues Cleared' },
+                { key: 'handoverDone' as const, label: 'Project & Task Handover Completed' },
+                { key: 'relievingLetterIssued' as const, label: 'Experience & Relieving Letter Issued' },
+              ].map((step) => {
+                const checked = selectedExit[step.key];
+                return (
+                  <button
+                    key={step.key}
+                    type="button"
+                    disabled={isChecklistReadOnly}
+                    onClick={() => handleToggleChecklist(selectedExit, step.key)}
+                    className={`w-full p-3 rounded-xl border text-left flex items-center justify-between ${
+                      isChecklistReadOnly ? 'cursor-default' : 'cursor-pointer'
+                    } ${
+                      checked ? 'bg-emerald-50 border-emerald-200 text-emerald-900 font-bold' : 'bg-slate-50 border-slate-200 text-slate-700'
+                    }`}
+                  >
+                    <span>{step.label}</span>
+                    <span className="font-mono">{checked ? '✓ Done' : 'Pending'}</span>
+                  </button>
+                );
+              })}
+              <div className="flex justify-end pt-2">
+                <button onClick={() => setSelectedExit(null)} className="px-4 py-1.5 border border-slate-200 rounded-lg font-semibold">Close</button>
+              </div>
             </div>
-          </div>
-        )}
+          );
+        })()}
       </Modal>
     </div>
   );
@@ -1289,7 +1509,7 @@ export const FrTeamRolesPage: React.FC = () => {
           </div>
           <div>
             <label className="block font-bold text-slate-700 mb-1.5">Allowed Internal Modules</label>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               {FR_PERMISSION_LABELS.map((p) => {
                 const checked = editPerms.includes(p.key);
                 return (

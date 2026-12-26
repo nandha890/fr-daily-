@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Briefcase,
   Search,
@@ -6,10 +6,13 @@ import {
   MapPin,
   Clock,
   CheckCircle2,
-  Send
+  Send,
+  UserPlus
 } from 'lucide-react';
 import { Modal } from '../../../components/common/Modal';
 import { toast } from '../../../components/common/Toast';
+import { clientApi } from '../../../services/api';
+import { formatDisplayDate, useDateFormat } from '../../../utils/dateFormat';
 
 interface PositionItem {
   id: string;
@@ -21,8 +24,23 @@ interface PositionItem {
   experience?: string;
 }
 
+interface ReferralRecord {
+  id: string;
+  positionId?: string;
+  positionTitle: string;
+  department: string;
+  candidateName: string;
+  candidatePhone: string;
+  candidateEmail: string;
+  notes: string;
+  referredByEmployeeId: string;
+  referredByName: string;
+  status: 'Submitted' | 'In Review' | 'Hired';
+  createdAt: string;
+}
+
 const POSITIONS_STORAGE_KEY = 'frdaily_client_positions';
-const HIRED_STORAGE_KEY = 'frdaily_client_hired';
+const REFERRALS_STORAGE_KEY = 'frdaily_client_referrals';
 
 const DEFAULT_POSITIONS: PositionItem[] = [
   {
@@ -63,8 +81,22 @@ const DEFAULT_POSITIONS: PositionItem[] = [
   },
 ];
 
+function getSignedInUser() {
+  try {
+    const raw = localStorage.getItem('frdaily_user');
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
 export default function EmployeeHirePage() {
-  const [positions] = useState<PositionItem[]>(() => {
+  const dateFmt = useDateFormat();
+  const currentUser = getSignedInUser();
+  const myEmpId = (currentUser?.employeeId || 'EMP-001').trim();
+  const myName = (currentUser?.fullName || 'Employee').trim();
+
+  const [positions, setPositions] = useState<PositionItem[]>(() => {
     try {
       const saved = localStorage.getItem(POSITIONS_STORAGE_KEY);
       if (saved) {
@@ -75,6 +107,16 @@ export default function EmployeeHirePage() {
       return DEFAULT_POSITIONS;
     } catch {
       return DEFAULT_POSITIONS;
+    }
+  });
+
+  const [referrals, setReferrals] = useState<ReferralRecord[]>(() => {
+    try {
+      const saved = localStorage.getItem(REFERRALS_STORAGE_KEY);
+      const parsed = saved ? JSON.parse(saved) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
     }
   });
 
@@ -89,7 +131,37 @@ export default function EmployeeHirePage() {
   const [candidateEmail, setCandidateEmail] = useState('');
   const [referralNotes, setReferralNotes] = useState('');
 
-  const departments = ['All departments', 'Warehouse Operations', 'Fleet Operations', 'Logistics & Supply Chain', 'Operations'];
+  useEffect(() => {
+    let active = true;
+    clientApi
+      .getJobRequisitions()
+      .then((res) => {
+        if (!active) return;
+        const remote = res.data?.data;
+        if (Array.isArray(remote) && remote.length > 0) {
+          const mapped: PositionItem[] = remote.map((r: any) => ({
+            id: r.id,
+            title: r.title,
+            department: r.department,
+            openings: r.openings || 1,
+            status: String(r.status || 'OPEN').toUpperCase() === 'FILLED' ? 'Filled' : 'Open',
+          }));
+          setPositions(mapped);
+          try {
+            localStorage.setItem(POSITIONS_STORAGE_KEY, JSON.stringify(mapped));
+          } catch {}
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const departments = useMemo(() => {
+    const unique = Array.from(new Set(positions.map((p) => p.department).filter(Boolean)));
+    return ['All departments', ...unique];
+  }, [positions]);
 
   const filtered = positions.filter((p) => {
     const matchesSearch =
@@ -99,41 +171,52 @@ export default function EmployeeHirePage() {
     return matchesSearch && matchesDept;
   });
 
-  const totalOpenings = positions.reduce((acc, p) => acc + (p.status === 'Open' ? p.openings : 0), 0);
+  const openPositionsList = positions.filter((p) => p.status === 'Open');
+  const totalOpenings = openPositionsList.reduce((acc, p) => acc + p.openings, 0);
 
-  const handleOpenReferral = (pos: PositionItem) => {
-    setSelectedPos(pos);
+  const myReferrals = useMemo(
+    () =>
+      referrals.filter(
+        (r) => r.referredByEmployeeId.trim().toLowerCase() === myEmpId.toLowerCase()
+      ),
+    [referrals, myEmpId]
+  );
+
+  const handleOpenReferral = (pos: PositionItem | null) => {
+    setSelectedPos(pos || openPositionsList[0] || positions[0] || null);
     setIsReferralOpen(true);
   };
 
   const handleSubmitReferral = (e: React.FormEvent) => {
     e.preventDefault();
     if (!candidateName.trim() || !candidatePhone.trim()) {
-      toast.error('Please enter candidate name and phone number.');
+      toast.error('Please enter your friend or contact name and phone number.');
       return;
     }
 
-    // Save referral into client hired/candidate records
-    try {
-      const existing = localStorage.getItem(HIRED_STORAGE_KEY);
-      const list = existing ? JSON.parse(existing) : [];
-      const newCandidate = {
-        id: `CAN-${Date.now().toString().slice(-4)}`,
-        name: candidateName.trim(),
-        initials: candidateName.slice(0, 2).toUpperCase(),
-        position: selectedPos?.title || 'Open Position',
-        department: selectedPos?.department || 'Operations',
-        joiningDate: 'Referred by Nandha (EMP-001)',
-        manager: 'Nandha Mancha',
-        phone: candidatePhone.trim(),
-        email: candidateEmail.trim() || 'candidate@referral.internal',
-        annualSalary: 'Negotiable (Referred)',
-      };
-      const updated = [newCandidate, ...list];
-      localStorage.setItem(HIRED_STORAGE_KEY, JSON.stringify(updated));
-    } catch (err) {}
+    const pos = selectedPos || openPositionsList[0] || positions[0];
+    const newRef: ReferralRecord = {
+      id: `REF-${Date.now().toString().slice(-4)}`,
+      positionId: pos?.id,
+      positionTitle: pos?.title || 'General Opening',
+      department: pos?.department || 'Operations',
+      candidateName: candidateName.trim(),
+      candidatePhone: candidatePhone.trim(),
+      candidateEmail: candidateEmail.trim() || 'candidate@referral.internal',
+      notes: referralNotes.trim() || 'Recommended by employee referral.',
+      referredByEmployeeId: myEmpId,
+      referredByName: myName,
+      status: 'Submitted',
+      createdAt: new Date().toISOString().split('T')[0],
+    };
 
-    toast.success(`Referral submitted for ${candidateName}! HR & Operations Lead have been notified.`);
+    const updated = [newRef, ...referrals];
+    setReferrals(updated);
+    try {
+      localStorage.setItem(REFERRALS_STORAGE_KEY, JSON.stringify(updated));
+    } catch {}
+
+    toast.success(`Referral submitted for ${candidateName}! HR and Hiring Lead can now review it.`);
     setIsReferralOpen(false);
     setCandidateName('');
     setCandidatePhone('');
@@ -148,18 +231,26 @@ export default function EmployeeHirePage() {
         <div>
           <div className="flex items-center space-x-2 text-xs font-semibold text-slate-500 uppercase tracking-wider">
             <Briefcase className="w-4 h-4 text-blue-600" />
-            <span>Recruitment &bull; Employee Referrals</span>
+            <span>Openings &bull; Friend Referrals</span>
           </div>
           <h1 className="text-xl font-bold text-slate-900 mt-1">Hire &bull; Open Positions</h1>
           <p className="text-xs text-slate-500 mt-0.5">
-            View active job openings posted by management. Refer qualified friends or apply for internal job transfers.
+            See open jobs in the company and refer your friends or people you know.
           </p>
         </div>
 
-        <div className="flex items-center space-x-2">
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-center">
           <span className="px-3 py-1.5 rounded-lg bg-blue-50 text-blue-700 font-bold text-xs border border-blue-200">
-            {totalOpenings} Active Openings Available
+            {totalOpenings} Active Openings
           </span>
+          <button
+            type="button"
+            onClick={() => handleOpenReferral(null)}
+            className="px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold flex items-center space-x-1.5 cursor-pointer"
+          >
+            <UserPlus className="w-3.5 h-3.5" />
+            <span>Refer a Friend</span>
+          </button>
         </div>
       </div>
 
@@ -169,7 +260,7 @@ export default function EmployeeHirePage() {
           <div>
             <p className="text-xs font-semibold text-slate-500">Open Job Vacancies</p>
             <p className="text-2xl font-bold text-blue-600 mt-1 font-mono">{totalOpenings}</p>
-            <p className="text-[11px] text-slate-400 mt-0.5">Across {positions.length} active roles</p>
+            <p className="text-[11px] text-slate-400 mt-0.5">Across {openPositionsList.length} open roles</p>
           </div>
           <div className="w-10 h-10 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center">
             <Briefcase className="w-5 h-5" />
@@ -178,9 +269,9 @@ export default function EmployeeHirePage() {
 
         <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs flex items-center justify-between">
           <div>
-            <p className="text-xs font-semibold text-slate-500">Referral Bonus Program</p>
-            <p className="text-2xl font-bold text-emerald-600 mt-1 font-mono">₹10,000</p>
-            <p className="text-[11px] text-emerald-600 font-semibold mt-0.5">Paid on 90-day hire completion</p>
+            <p className="text-xs font-semibold text-slate-500">My Referrals Sent</p>
+            <p className="text-2xl font-bold text-emerald-600 mt-1 font-mono">{myReferrals.length}</p>
+            <p className="text-[11px] text-emerald-600 font-semibold mt-0.5">Friends &amp; contacts referred</p>
           </div>
           <div className="w-10 h-10 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
             <Users className="w-5 h-5" />
@@ -189,9 +280,9 @@ export default function EmployeeHirePage() {
 
         <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs flex items-center justify-between">
           <div>
-            <p className="text-xs font-semibold text-slate-500">Internal Career Mobility</p>
-            <p className="text-2xl font-bold text-indigo-600 mt-1 font-mono">100%</p>
-            <p className="text-[11px] text-indigo-600 font-semibold mt-0.5">Employees can apply internally</p>
+            <p className="text-xs font-semibold text-slate-500">Referral Program</p>
+            <p className="text-2xl font-bold text-indigo-600 mt-1 font-mono">Open</p>
+            <p className="text-[11px] text-indigo-600 font-semibold mt-0.5">Direct review by HR &amp; Managers</p>
           </div>
           <div className="w-10 h-10 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center">
             <CheckCircle2 className="w-5 h-5" />
@@ -212,12 +303,12 @@ export default function EmployeeHirePage() {
           />
         </div>
 
-        <div className="flex items-center space-x-2 w-full sm:w-auto">
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
           <span className="text-xs text-slate-500 font-medium whitespace-nowrap">Department:</span>
           <select
             value={selectedDept}
             onChange={(e) => setSelectedDept(e.target.value)}
-            className="text-xs bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 font-semibold text-slate-700 focus:outline-none focus:ring-1 focus:ring-blue-500"
+            className="w-full sm:w-auto max-w-full text-xs bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 font-semibold text-slate-700 focus:outline-none focus:ring-1 focus:ring-blue-500"
           >
             {departments.map((d) => (
               <option key={d} value={d}>
@@ -235,40 +326,53 @@ export default function EmployeeHirePage() {
           {filtered.map((pos) => (
             <div
               key={pos.id}
-              className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs space-y-3 hover:border-slate-300 transition-all flex flex-col justify-between"
+              className="bg-white p-5 rounded-xl border border-slate-200 hover:border-blue-300 shadow-xs transition-all flex flex-col justify-between space-y-4"
             >
-              <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200">
-                    {pos.department}
-                  </span>
-                  <span className="text-xs font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
-                    {pos.openings} {pos.openings === 1 ? 'Opening' : 'Openings'}
+              <div>
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-blue-600 bg-blue-50 px-2 py-0.5 rounded border border-blue-200">
+                      {pos.department}
+                    </span>
+                    <h3 className="text-sm font-bold text-slate-900 mt-2">{pos.title}</h3>
+                  </div>
+                  <span
+                    className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
+                      pos.status === 'Open'
+                        ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                        : 'bg-slate-100 text-slate-500'
+                    }`}
+                  >
+                    {pos.openings} {pos.openings === 1 ? 'Vacancy' : 'Vacancies'} &bull; {pos.status}
                   </span>
                 </div>
 
-                <h3 className="text-base font-bold text-slate-900 leading-snug">{pos.title}</h3>
-
-                <div className="flex flex-wrap gap-3 text-xs text-slate-500 pt-1">
-                  <span className="flex items-center space-x-1">
-                    <MapPin className="w-3.5 h-3.5 text-slate-400" />
-                    <span>{pos.location || 'Nandha Logistics HQ'}</span>
-                  </span>
-                  <span className="flex items-center space-x-1">
-                    <Clock className="w-3.5 h-3.5 text-slate-400" />
-                    <span>{pos.experience || 'Full-Time'}</span>
-                  </span>
+                <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-500 mt-3 font-medium">
+                  {pos.location && (
+                    <span className="flex items-center space-x-1">
+                      <MapPin className="w-3.5 h-3.5 text-slate-400" />
+                      <span>{pos.location}</span>
+                    </span>
+                  )}
+                  {pos.experience && (
+                    <span className="flex items-center space-x-1">
+                      <Clock className="w-3.5 h-3.5 text-slate-400" />
+                      <span>{pos.experience}</span>
+                    </span>
+                  )}
                 </div>
               </div>
 
-              <div className="pt-3 border-t border-slate-100 flex items-center justify-between">
-                <span className="text-[11px] text-slate-400 font-medium">Eligible for ₹10k Bonus</span>
+              <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-xs gap-2">
+                <span className="text-[11px] font-semibold text-slate-400 font-mono">{pos.id}</span>
                 <button
+                  type="button"
+                  disabled={pos.status !== 'Open'}
                   onClick={() => handleOpenReferral(pos)}
-                  className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold shadow-xs transition flex items-center space-x-1.5 cursor-pointer"
+                  className="px-3.5 py-2 bg-blue-600 hover:bg-blue-700 disabled:bg-slate-200 disabled:text-slate-400 text-white rounded-lg font-bold text-xs transition flex items-center space-x-1.5 cursor-pointer"
                 >
-                  <Send className="w-3.5 h-3.5" />
-                  <span>Refer Candidate</span>
+                  <Send className="w-3 h-3" />
+                  <span>Refer Friend</span>
                 </button>
               </div>
             </div>
@@ -276,80 +380,155 @@ export default function EmployeeHirePage() {
         </div>
       </div>
 
-      {/* Refer Candidate Modal */}
-      <Modal isOpen={isReferralOpen} onClose={() => setIsReferralOpen(false)} title="Refer Candidate for Role">
-        {selectedPos && (
-          <form onSubmit={handleSubmitReferral} className="space-y-4 text-xs">
-            <div className="p-3 rounded-lg bg-blue-50 border border-blue-200 text-blue-900">
-              <p className="font-bold">{selectedPos.title}</p>
-              <p className="text-[11px] text-blue-700">{selectedPos.department} &bull; {selectedPos.location}</p>
-            </div>
+      {/* My Submitted Referrals */}
+      <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
+        <div className="p-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-sm font-bold text-slate-800">My Friend Referrals</h2>
+            <p className="text-[11px] text-slate-500">People you referred for openings at the company.</p>
+          </div>
+          <span className="text-xs font-bold text-slate-500 font-mono">{myReferrals.length} Referred</span>
+        </div>
 
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs border-collapse">
+            <thead className="bg-slate-50 border-b border-slate-200 text-[10px] font-bold text-slate-500 uppercase">
+              <tr>
+                <th className="px-4 py-3">Friend / Candidate</th>
+                <th className="px-4 py-3">Job Opening</th>
+                <th className="px-4 py-3">Referred On</th>
+                <th className="px-4 py-3">Status</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {myReferrals.length === 0 ? (
+                <tr>
+                  <td colSpan={4} className="px-4 py-8 text-center text-slate-400">
+                    You have not referred anyone yet. Click &quot;Refer Friend&quot; on any opening above.
+                  </td>
+                </tr>
+              ) : (
+                myReferrals.map((ref) => (
+                  <tr key={ref.id} className="hover:bg-slate-50/60">
+                    <td className="px-4 py-3">
+                      <p className="font-bold text-slate-900">{ref.candidateName}</p>
+                      <p className="text-[11px] text-slate-500">{ref.candidatePhone} &bull; {ref.candidateEmail}</p>
+                    </td>
+                    <td className="px-4 py-3">
+                      <p className="font-semibold text-slate-800">{ref.positionTitle}</p>
+                      <p className="text-[11px] text-slate-500">{ref.department}</p>
+                    </td>
+                    <td className="px-4 py-3 text-slate-600">{formatDisplayDate(ref.createdAt, dateFmt)}</td>
+                    <td className="px-4 py-3">
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                          ref.status === 'Hired'
+                            ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                            : ref.status === 'In Review'
+                            ? 'bg-blue-50 text-blue-700 border border-blue-200'
+                            : 'bg-amber-50 text-amber-700 border border-amber-200'
+                        }`}
+                      >
+                        {ref.status}
+                      </span>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* Modal: Refer a Candidate */}
+      <Modal
+        isOpen={isReferralOpen}
+        onClose={() => setIsReferralOpen(false)}
+        title={selectedPos ? `Refer for: ${selectedPos.title}` : 'Refer a Friend'}
+      >
+        <form onSubmit={handleSubmitReferral} className="space-y-4 text-xs">
+          <div>
+            <label className="block font-bold text-slate-700 mb-1">Job Opening *</label>
+            <select
+              value={selectedPos?.id || ''}
+              onChange={(e) => {
+                const found = positions.find((p) => p.id === e.target.value) || null;
+                setSelectedPos(found);
+              }}
+              className="w-full px-3 py-2 border border-slate-300 rounded-lg text-slate-800 bg-white"
+            >
+              {positions.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.title} ({p.department})
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label className="block font-bold text-slate-700 mb-1">Friend / Candidate Full Name *</label>
+            <input
+              type="text"
+              required
+              value={candidateName}
+              onChange={(e) => setCandidateName(e.target.value)}
+              placeholder="e.g. Ramesh Reddy"
+              className="w-full px-3 py-2 border border-slate-300 rounded-lg text-slate-800 focus:outline-none focus:ring-1 focus:ring-blue-500"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block font-bold text-slate-700 mb-1">Candidate Full Name *</label>
+              <label className="block font-bold text-slate-700 mb-1">Phone Number *</label>
               <input
                 type="text"
                 required
-                value={candidateName}
-                onChange={(e) => setCandidateName(e.target.value)}
-                placeholder="e.g. Ramesh Reddy"
+                value={candidatePhone}
+                onChange={(e) => setCandidatePhone(e.target.value)}
+                placeholder="+91 98765 00000"
                 className="w-full px-3 py-2 border border-slate-300 rounded-lg text-slate-800 focus:outline-none focus:ring-1 focus:ring-blue-500"
               />
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">Phone Number *</label>
-                <input
-                  type="text"
-                  required
-                  value={candidatePhone}
-                  onChange={(e) => setCandidatePhone(e.target.value)}
-                  placeholder="+91 98765 00000"
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-slate-800 focus:outline-none focus:ring-1 focus:ring-blue-500"
-                />
-              </div>
-
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">Email Address</label>
-                <input
-                  type="email"
-                  value={candidateEmail}
-                  onChange={(e) => setCandidateEmail(e.target.value)}
-                  placeholder="ramesh@gmail.com"
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-slate-800 focus:outline-none focus:ring-1 focus:ring-blue-500"
-                />
-              </div>
             </div>
 
             <div>
-              <label className="block font-bold text-slate-700 mb-1">Why do you recommend them?</label>
-              <textarea
-                rows={2}
-                value={referralNotes}
-                onChange={(e) => setReferralNotes(e.target.value)}
-                placeholder="Mention their prior experience, work habits, or skills..."
+              <label className="block font-bold text-slate-700 mb-1">Email Address</label>
+              <input
+                type="email"
+                value={candidateEmail}
+                onChange={(e) => setCandidateEmail(e.target.value)}
+                placeholder="ramesh@gmail.com"
                 className="w-full px-3 py-2 border border-slate-300 rounded-lg text-slate-800 focus:outline-none focus:ring-1 focus:ring-blue-500"
               />
             </div>
+          </div>
 
-            <div className="flex justify-end space-x-2 pt-3 border-t border-slate-100">
-              <button
-                type="button"
-                onClick={() => setIsReferralOpen(false)}
-                className="px-4 py-2 border border-slate-200 text-slate-600 rounded-lg hover:bg-slate-50 font-semibold"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-lg shadow-xs"
-              >
-                Submit Referral
-              </button>
-            </div>
-          </form>
-        )}
+          <div>
+            <label className="block font-bold text-slate-700 mb-1">Why do you recommend them?</label>
+            <textarea
+              rows={2}
+              value={referralNotes}
+              onChange={(e) => setReferralNotes(e.target.value)}
+              placeholder="Mention their prior experience, work habits, or skills..."
+              className="w-full px-3 py-2 border border-slate-300 rounded-lg text-slate-800 focus:outline-none focus:ring-1 focus:ring-blue-500"
+            />
+          </div>
+
+          <div className="flex justify-end space-x-2 pt-3 border-t border-slate-100">
+            <button
+              type="button"
+              onClick={() => setIsReferralOpen(false)}
+              className="px-4 py-2 border border-slate-200 text-slate-600 rounded-lg hover:bg-slate-50 font-semibold"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-lg shadow-xs"
+            >
+              Submit Referral
+            </button>
+          </div>
+        </form>
       </Modal>
     </div>
   );

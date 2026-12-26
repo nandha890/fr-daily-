@@ -1,8 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   Download,
   Save,
   Plus,
+  Send,
   BookOpen,
   FileSpreadsheet,
   Target,
@@ -368,7 +369,7 @@ export function PerformancePage() {
               className="w-full px-3 py-2 border border-slate-300 rounded-lg text-slate-800 focus:outline-none focus:ring-1 focus:ring-blue-500"
             />
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block font-bold text-slate-700 mb-1">Department</label>
               <select
@@ -1008,7 +1009,7 @@ export function TrainAcceleratePage() {
                     <Users className="w-3.5 h-3.5 inline mr-1 text-slate-400" />
                     <strong>{c.enrolled}</strong> staff learning
                   </span>
-                  <div className="flex items-center space-x-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
                       onClick={() => handleOpenEditModal(c)}
@@ -1063,7 +1064,7 @@ export function TrainAcceleratePage() {
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block font-bold text-slate-700 mb-1">Category</label>
               <select
@@ -1529,7 +1530,7 @@ export function ProgressPage() {
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block font-bold text-slate-700 mb-1">Team Responsible</label>
               <select
@@ -1624,6 +1625,22 @@ const INITIAL_ALUMNI = [
 
 export function ExitAlumniPage() {
   const dateFmt = useDateFormat();
+  const currentUser = useMemo(() => {
+    try {
+      const raw = localStorage.getItem('frdaily_user');
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  }, []);
+  const myEmpId = (currentUser?.employeeId || '').trim();
+  const myEmail = (currentUser?.email || '').trim().toLowerCase();
+  const myName = (currentUser?.fullName || 'Client User').trim();
+  const myRoles: string[] = Array.isArray(currentUser?.roles) ? currentUser.roles : [];
+  const isClientSuperAdmin = myRoles.some(
+    (r) => r.includes('CLIENT_SUPER_ADMIN') || r.includes('CLIENT_ADMIN')
+  );
+
   const [alumni, setAlumni] = useState<any[]>(() => {
     try {
       const saved = localStorage.getItem('frdaily_client_alumni');
@@ -1639,14 +1656,44 @@ export function ExitAlumniPage() {
   });
 
   const [isRecordModalOpen, setIsRecordModalOpen] = useState(false);
+  const [isSelfExitModalOpen, setIsSelfExitModalOpen] = useState(false);
   const [selectedStaff, setSelectedStaff] = useState<any | null>(null);
 
-  // New resignation form
+  // New resignation form (team record)
   const [staffName, setStaffName] = useState('');
   const [staffRole, setStaffRole] = useState('Delivery Associate');
   const [staffDept, setStaffDept] = useState('Operations');
-  const [lastDay, setLastDay] = useState('30 Nov 2026');
+  const [lastDay, setLastDay] = useState(() => {
+    const d = new Date();
+    d.setDate(d.getDate() + 30);
+    return d.toISOString().split('T')[0];
+  });
   const [reason, setReason] = useState('Personal reasons');
+
+  // Self exit request form
+  const [selfLastDay, setSelfLastDay] = useState(() => {
+    const d = new Date();
+    d.setDate(d.getDate() + 30);
+    return d.toISOString().split('T')[0];
+  });
+  const [selfReason, setSelfReason] = useState('Career Progression / Relocation');
+  const [selfHandoverNotes, setSelfHandoverNotes] = useState('');
+
+  const isOwnRecord = (rec: any) => {
+    if (!rec) return false;
+    if (myEmpId && rec.employeeId && String(rec.employeeId).trim().toLowerCase() === myEmpId.toLowerCase()) {
+      return true;
+    }
+    if (myEmail && rec.email && String(rec.email).trim().toLowerCase() === myEmail) {
+      return true;
+    }
+    if (!rec.employeeId && !rec.email && rec.name && String(rec.name).trim().toLowerCase() === myName.toLowerCase()) {
+      return true;
+    }
+    return false;
+  };
+
+  const myExitRecord = useMemo(() => alumni.find((a) => isOwnRecord(a)) || null, [alumni, myEmpId, myEmail, myName]);
 
   const handleCreateResignation = (e: React.FormEvent) => {
     e.preventDefault();
@@ -1673,7 +1720,44 @@ export function ExitAlumniPage() {
     setIsRecordModalOpen(false);
   };
 
+  const handleCreateSelfExit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (myExitRecord && myExitRecord.status === 'Serving Notice') {
+      toast.info('Your exit request is already active.');
+      setIsSelfExitModalOpen(false);
+      return;
+    }
+    const newEntry = {
+      id: `EXT-${Date.now().toString().slice(-4)}`,
+      employeeId: myEmpId || undefined,
+      email: myEmail || undefined,
+      name: myName,
+      role: currentUser?.designation || 'Team Member',
+      department: currentUser?.department || 'Operations',
+      resignationDate: new Date().toISOString().split('T')[0],
+      lastWorkingDay: selfLastDay,
+      reason: selfReason,
+      notes: selfHandoverNotes.trim() || 'Handover plan shared with leadership.',
+      assetReturned: false,
+      duesCleared: false,
+      handoverDone: false,
+      relievingLetterIssued: false,
+      status: 'Serving Notice',
+    };
+    const updated = [newEntry, ...alumni];
+    setAlumni(updated);
+    localStorage.setItem('frdaily_client_alumni', JSON.stringify(updated));
+    toast.success('Your self-exit request has been submitted!');
+    setSelfHandoverNotes('');
+    setIsSelfExitModalOpen(false);
+  };
+
   const handleToggleChecklistField = (id: string, field: string) => {
+    const target = alumni.find((a) => a.id === id);
+    if (target && isOwnRecord(target) && !isClientSuperAdmin) {
+      toast.error('HR or Organization Admin must sign off your personal clearance steps.');
+      return;
+    }
     const updated = alumni.map((a) => {
       if (a.id === id) {
         const nextVal = !a[field];
@@ -1713,19 +1797,58 @@ export function ExitAlumniPage() {
           </div>
           <h1 className="text-xl font-bold text-slate-900 mt-1">Exit &amp; Alumni</h1>
           <p className="text-xs text-slate-500 mt-0.5">
-            Manage employee resignations, collect company keys and laptops, and issue relieving letters.
+            Manage employee resignations, submit your own exit request if needed, and issue relieving letters.
           </p>
         </div>
-        <button
-          onClick={() => {
-            setStaffName('');
-            setIsRecordModalOpen(true);
-          }}
-          className="inline-flex items-center space-x-2 px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold rounded-lg shadow-sm transition-colors cursor-pointer"
-        >
-          <Plus className="w-4 h-4" />
-          <span>Record Resignation</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-center">
+          <button
+            onClick={() => setIsSelfExitModalOpen(true)}
+            disabled={myExitRecord?.status === 'Serving Notice'}
+            className="inline-flex items-center space-x-2 px-3.5 py-2 bg-slate-900 hover:bg-slate-800 disabled:bg-slate-300 disabled:cursor-not-allowed text-white text-xs font-semibold rounded-lg shadow-xs transition-colors cursor-pointer"
+          >
+            <Send className="w-3.5 h-3.5" />
+            <span>{myExitRecord?.status === 'Serving Notice' ? 'My Exit Active' : 'Request My Exit'}</span>
+          </button>
+          <button
+            onClick={() => {
+              setStaffName('');
+              setIsRecordModalOpen(true);
+            }}
+            className="inline-flex items-center space-x-2 px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold rounded-lg shadow-sm transition-colors cursor-pointer"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Record Resignation</span>
+          </button>
+        </div>
+      </div>
+
+      {/* My Self Exit Status Card */}
+      <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+            My Exit &amp; Alumni Status ({myName}{myEmpId ? ` • ${myEmpId}` : ''})
+          </p>
+          {myExitRecord ? (
+            <p className="text-xs font-semibold text-slate-800 mt-1">
+              Status: <span className="text-amber-700 font-bold">{myExitRecord.status}</span> &bull; Last Working Day:{' '}
+              <span className="font-mono">{formatDisplayDate(myExitRecord.lastWorkingDay, dateFmt)}</span> &bull;{' '}
+              {[myExitRecord.assetReturned, myExitRecord.handoverDone, myExitRecord.duesCleared, myExitRecord.relievingLetterIssued].filter(Boolean).length}/4 steps cleared
+            </p>
+          ) : (
+            <p className="text-xs text-slate-600 mt-1">
+              Status: <span className="text-emerald-700 font-bold">Active</span> &bull; No self-exit request submitted.
+            </p>
+          )}
+        </div>
+        {myExitRecord && (
+          <button
+            type="button"
+            onClick={() => setSelectedStaff(myExitRecord)}
+            className="px-3 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-bold rounded-lg border border-blue-200 self-start sm:self-auto cursor-pointer"
+          >
+            View My Checklist
+          </button>
+        )}
       </div>
 
       {/* 3 Summary Cards */}
@@ -2006,7 +2129,7 @@ export function ExitAlumniPage() {
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block font-bold text-slate-700 mb-1">Role / Job Title</label>
               <input
@@ -2035,12 +2158,11 @@ export function ExitAlumniPage() {
           <div>
             <label className="block font-bold text-slate-700 mb-1">Last Working Day *</label>
             <input
-              type="text"
+              type="date"
               required
               value={lastDay}
               onChange={(e) => setLastDay(e.target.value)}
-              placeholder="e.g. 30 Nov 2026"
-              className="w-full px-3 py-2 border border-slate-300 rounded-lg text-slate-800"
+              className="w-full px-3 py-2 border border-slate-300 rounded-lg text-slate-800 font-mono"
             />
           </div>
 
@@ -2068,6 +2190,70 @@ export function ExitAlumniPage() {
               className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-lg shadow-sm"
             >
               Save Resignation
+            </button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Modal: Request My Self-Exit */}
+      <Modal isOpen={isSelfExitModalOpen} onClose={() => setIsSelfExitModalOpen(false)} title="Request My Exit Clearance">
+        <form onSubmit={handleCreateSelfExit} className="space-y-4 text-xs">
+          <div>
+            <label className="block font-bold text-slate-700 mb-1">Signed-In Account</label>
+            <input
+              type="text"
+              disabled
+              value={`${myName}${myEmpId ? ` (${myEmpId})` : ''}`}
+              className="w-full px-3 py-2 border border-slate-200 rounded-lg bg-slate-50 text-slate-600 font-semibold"
+            />
+          </div>
+
+          <div>
+            <label className="block font-bold text-slate-700 mb-1">Intended Last Working Day *</label>
+            <input
+              type="date"
+              required
+              value={selfLastDay}
+              onChange={(e) => setSelfLastDay(e.target.value)}
+              className="w-full px-3 py-2 border border-slate-300 rounded-lg text-slate-800 font-mono"
+            />
+          </div>
+
+          <div>
+            <label className="block font-bold text-slate-700 mb-1">Reason for Leaving</label>
+            <input
+              type="text"
+              value={selfReason}
+              onChange={(e) => setSelfReason(e.target.value)}
+              placeholder="e.g. Career progression, Personal reasons"
+              className="w-full px-3 py-2 border border-slate-300 rounded-lg text-slate-800"
+            />
+          </div>
+
+          <div>
+            <label className="block font-bold text-slate-700 mb-1">Handover Notes</label>
+            <textarea
+              rows={3}
+              value={selfHandoverNotes}
+              onChange={(e) => setSelfHandoverNotes(e.target.value)}
+              placeholder="Summarize responsibilities to be handed over..."
+              className="w-full px-3 py-2 border border-slate-300 rounded-lg text-slate-800"
+            />
+          </div>
+
+          <div className="flex justify-end space-x-2 pt-3 border-t border-slate-100">
+            <button
+              type="button"
+              onClick={() => setIsSelfExitModalOpen(false)}
+              className="px-4 py-2 border border-slate-200 text-slate-700 rounded-lg hover:bg-slate-50 font-semibold"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-lg shadow-sm"
+            >
+              Submit My Exit Request
             </button>
           </div>
         </form>
@@ -2408,12 +2594,12 @@ export function UsersRolesPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2 w-full md:w-auto">
-          <div className="flex items-center space-x-1.5 bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-lg">
-            <Filter className="w-3.5 h-3.5 text-slate-500" />
+          <div className="flex items-center space-x-1.5 bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-lg w-full sm:w-auto">
+            <Filter className="w-3.5 h-3.5 text-slate-500 shrink-0" />
             <select
               value={filterDept}
               onChange={(e) => setFilterDept(e.target.value)}
-              className="bg-transparent text-slate-700 font-medium focus:outline-none cursor-pointer"
+              className="w-full sm:w-auto bg-transparent text-slate-700 font-medium focus:outline-none cursor-pointer"
             >
               <option value="ALL">All Departments</option>
               <option value="Logistics & Supply Chain">Logistics &amp; Supply Chain</option>
@@ -2423,11 +2609,11 @@ export function UsersRolesPage() {
             </select>
           </div>
 
-          <div className="flex items-center space-x-1.5 bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-lg">
+          <div className="flex items-center space-x-1.5 bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-lg w-full sm:w-auto">
             <select
               value={filterAccess}
               onChange={(e) => setFilterAccess(e.target.value as any)}
-              className="bg-transparent text-slate-700 font-medium focus:outline-none cursor-pointer"
+              className="w-full sm:w-auto bg-transparent text-slate-700 font-medium focus:outline-none cursor-pointer"
             >
               <option value="ALL">All Access Statuses</option>
               <option value="GRANTED">Access Granted Only</option>
@@ -2734,13 +2920,13 @@ export function UsersRolesPage() {
             </label>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
               {[
+                { id: 'HIRING', label: 'Hire & Open Positions' },
+                { id: 'ONBOARDING', label: 'Onboarding & Asset Hub' },
+                { id: 'PROFILE', label: 'Staff Directory' },
                 { id: 'ATTENDANCE', label: '1-Click Clock-In & Shifts' },
                 { id: 'LEAVES', label: 'Leave Applications' },
-                { id: 'TASKS', label: 'Daily Task Board' },
-                { id: 'ONBOARDING', label: 'Onboarding & Asset Hub' },
                 { id: 'TRAINING', label: 'Training Courses' },
-                { id: 'PROFILE', label: 'Staff Directory' },
-                { id: 'HIRING', label: 'Hire & Open Positions' },
+                { id: 'TASKS', label: 'Daily Task Board' },
                 { id: 'EXIT_ALUMNI', label: 'Exit & Alumni' },
               ].map((item) => {
                 const checked = grantPerms.includes(item.id);
@@ -2846,15 +3032,15 @@ export function UsersRolesPage() {
 
           <div>
             <label className="block font-bold text-slate-700 mb-2">Module Access Permissions:</label>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               {[
+                { id: 'HIRING', label: 'Hire & Open Positions' },
+                { id: 'ONBOARDING', label: 'Onboarding & Asset Hub' },
+                { id: 'PROFILE', label: 'Company Colleague Directory' },
                 { id: 'ATTENDANCE', label: 'Attendance & Live Clock-In' },
                 { id: 'LEAVES', label: 'Leave Applications & Approvals' },
-                { id: 'TASKS', label: 'Task Management Board' },
-                { id: 'ONBOARDING', label: 'Onboarding & Asset Hub' },
                 { id: 'TRAINING', label: 'Training Courses' },
-                { id: 'PROFILE', label: 'Company Colleague Directory' },
-                { id: 'HIRING', label: 'Hire & Open Positions' },
+                { id: 'TASKS', label: 'Task Management Board' },
                 { id: 'EXIT_ALUMNI', label: 'Exit & Alumni' },
               ].map((item) => {
                 const checked = editPerms.includes(item.id);

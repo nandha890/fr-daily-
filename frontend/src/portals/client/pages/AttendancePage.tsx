@@ -708,7 +708,7 @@ export default function AttendancePage() {
       </div>
 
       {/* PRIMARY MODULE TABS */}
-      <div className="flex items-center space-x-2 border-b border-slate-200 pb-3">
+      <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 pb-3">
         <button
           onClick={() => {
             setTopTab('ATTENDANCE');
@@ -998,9 +998,9 @@ export default function AttendancePage() {
           {displayMode === 'ALL_LOGS' && (
             <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
               <div className="p-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 bg-slate-50/80">
-                <div className="flex items-center space-x-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <span className="text-xs font-bold text-slate-700">Filter Shift Records:</span>
-                  <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5">
+                  <div className="inline-flex flex-wrap rounded-lg border border-slate-200 bg-white p-0.5 max-w-full">
                     <button
                       onClick={() => setAttFilterMode('MONTH')}
                       className={`px-3 py-1 rounded-md text-xs font-bold transition-all cursor-pointer ${
@@ -1837,7 +1837,7 @@ export default function AttendancePage() {
             </select>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block font-semibold text-slate-700 mb-1">Shift Date *</label>
               <input
@@ -1864,7 +1864,7 @@ export default function AttendancePage() {
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block font-semibold text-slate-700 mb-1">Login Time</label>
               <input
@@ -1957,7 +1957,7 @@ export default function AttendancePage() {
             </select>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block font-semibold text-slate-700 mb-1">Leave Category *</label>
               <select
@@ -1986,7 +1986,7 @@ export default function AttendancePage() {
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block font-semibold text-slate-700 mb-1">Start Date *</label>
               <input
@@ -2074,7 +2074,7 @@ export default function AttendancePage() {
             </select>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block font-semibold text-slate-700 mb-1">Start Date *</label>
               <input

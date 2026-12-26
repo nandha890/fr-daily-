@@ -30,7 +30,7 @@ public class HrOperationsController {
     // -------------------------------------------------------------------------
 
     @GetMapping("/payroll")
-    @PreAuthorize("hasAnyRole('CLIENT_SUPER_ADMIN', 'CLIENT_ADMIN', 'CLIENT_HR', 'FR_SUPER_ADMIN')")
+    @PreAuthorize("hasAnyRole('CLIENT_SUPER_ADMIN', 'CLIENT_ADMIN', 'CLIENT_HR', 'FR_SUPER_ADMIN', 'FR_ADMIN')")
     @Operation(summary = "List Company Payroll Records")
     public ResponseEntity<ApiResponse<List<PayrollRecord>>> listPayroll() {
         return ResponseEntity.ok(ApiResponse.ok(hrOperationsService.listPayrollRecords()));
@@ -46,7 +46,7 @@ public class HrOperationsController {
     }
 
     @PostMapping("/payroll/generate")
-    @PreAuthorize("hasAnyRole('CLIENT_SUPER_ADMIN', 'CLIENT_ADMIN', 'CLIENT_HR', 'FR_SUPER_ADMIN')")
+    @PreAuthorize("hasAnyRole('CLIENT_SUPER_ADMIN', 'CLIENT_ADMIN', 'CLIENT_HR', 'FR_SUPER_ADMIN', 'FR_ADMIN')")
     @Operation(summary = "Generate Monthly Payroll From Active Employees")
     public ResponseEntity<ApiResponse<List<PayrollRecord>>> generatePayroll(
             @AuthenticationPrincipal UserPrincipal principal,
@@ -57,7 +57,7 @@ public class HrOperationsController {
     }
 
     @PostMapping("/payroll")
-    @PreAuthorize("hasAnyRole('CLIENT_SUPER_ADMIN', 'CLIENT_ADMIN', 'CLIENT_HR', 'FR_SUPER_ADMIN')")
+    @PreAuthorize("hasAnyRole('CLIENT_SUPER_ADMIN', 'CLIENT_ADMIN', 'CLIENT_HR', 'FR_SUPER_ADMIN', 'FR_ADMIN')")
     @Operation(summary = "Create Custom Payroll Entry")
     public ResponseEntity<ApiResponse<PayrollRecord>> createPayroll(
             @AuthenticationPrincipal UserPrincipal principal,
@@ -67,7 +67,7 @@ public class HrOperationsController {
     }
 
     @PatchMapping("/payroll/{id}/status")
-    @PreAuthorize("hasAnyRole('CLIENT_SUPER_ADMIN', 'CLIENT_ADMIN', 'CLIENT_HR', 'FR_SUPER_ADMIN')")
+    @PreAuthorize("hasAnyRole('CLIENT_SUPER_ADMIN', 'CLIENT_ADMIN', 'CLIENT_HR', 'FR_SUPER_ADMIN', 'FR_ADMIN')")
     @Operation(summary = "Update Payroll Payment Status")
     public ResponseEntity<ApiResponse<PayrollRecord>> updatePayrollStatus(
             @PathVariable String id,
@@ -84,7 +84,7 @@ public class HrOperationsController {
     // -------------------------------------------------------------------------
 
     @GetMapping("/relations")
-    @PreAuthorize("hasAnyRole('CLIENT_SUPER_ADMIN', 'CLIENT_ADMIN', 'CLIENT_HR', 'CLIENT_RM2', 'FR_SUPER_ADMIN')")
+    @PreAuthorize("hasAnyRole('CLIENT_SUPER_ADMIN', 'CLIENT_ADMIN', 'CLIENT_HR', 'CLIENT_RM2', 'FR_SUPER_ADMIN', 'FR_ADMIN')")
     @Operation(summary = "List Employee Relations Cases")
     public ResponseEntity<ApiResponse<List<EmployeeRelationCase>>> listRelations() {
         return ResponseEntity.ok(ApiResponse.ok(hrOperationsService.listRelationCases()));
@@ -101,7 +101,7 @@ public class HrOperationsController {
     }
 
     @PatchMapping("/relations/{id}")
-    @PreAuthorize("hasAnyRole('CLIENT_SUPER_ADMIN', 'CLIENT_ADMIN', 'CLIENT_HR', 'CLIENT_RM2', 'FR_SUPER_ADMIN')")
+    @PreAuthorize("hasAnyRole('CLIENT_SUPER_ADMIN', 'CLIENT_ADMIN', 'CLIENT_HR', 'CLIENT_RM2', 'FR_SUPER_ADMIN', 'FR_ADMIN')")
     @Operation(summary = "Update or Resolve Employee Relation Case")
     public ResponseEntity<ApiResponse<EmployeeRelationCase>> updateRelation(
             @PathVariable String id,
@@ -123,7 +123,7 @@ public class HrOperationsController {
     }
 
     @PostMapping("/policies")
-    @PreAuthorize("hasAnyRole('CLIENT_SUPER_ADMIN', 'CLIENT_ADMIN', 'CLIENT_HR', 'FR_SUPER_ADMIN')")
+    @PreAuthorize("hasAnyRole('CLIENT_SUPER_ADMIN', 'CLIENT_ADMIN', 'CLIENT_HR', 'FR_SUPER_ADMIN', 'FR_ADMIN')")
     @Operation(summary = "Publish New HR Policy")
     public ResponseEntity<ApiResponse<HrPolicyDocument>> createPolicy(
             @AuthenticationPrincipal UserPrincipal principal,
@@ -133,7 +133,7 @@ public class HrOperationsController {
     }
 
     @PatchMapping("/policies/{id}")
-    @PreAuthorize("hasAnyRole('CLIENT_SUPER_ADMIN', 'CLIENT_ADMIN', 'CLIENT_HR', 'FR_SUPER_ADMIN')")
+    @PreAuthorize("hasAnyRole('CLIENT_SUPER_ADMIN', 'CLIENT_ADMIN', 'CLIENT_HR', 'FR_SUPER_ADMIN', 'FR_ADMIN')")
     @Operation(summary = "Update HR Policy or Compliance Status")
     public ResponseEntity<ApiResponse<HrPolicyDocument>> updatePolicy(
             @PathVariable String id,

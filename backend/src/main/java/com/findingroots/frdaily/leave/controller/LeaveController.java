@@ -50,15 +50,20 @@ public class LeaveController {
                 || roles.contains(com.findingroots.frdaily.security.domain.Role.FR_SUPER_ADMIN)) {
             return RoleHierarchyHelper.ROLE_SUPER_ADMIN;
         }
-        if (roles.contains(com.findingroots.frdaily.security.domain.Role.CLIENT_RM2)) {
+        if (roles.contains(com.findingroots.frdaily.security.domain.Role.CLIENT_RM2)
+                || roles.contains(com.findingroots.frdaily.security.domain.Role.FR_MANAGER)) {
             return RoleHierarchyHelper.ROLE_MANAGER;
         }
-        if (roles.contains(com.findingroots.frdaily.security.domain.Role.CLIENT_RM1)) {
+        if (roles.contains(com.findingroots.frdaily.security.domain.Role.CLIENT_RM1)
+                || roles.contains(com.findingroots.frdaily.security.domain.Role.FR_REPORTING_MANAGER)) {
             return RoleHierarchyHelper.ROLE_REPORTING_MANAGER;
         }
         if (roles.contains(com.findingroots.frdaily.security.domain.Role.CLIENT_ADMIN)
                 || roles.contains(com.findingroots.frdaily.security.domain.Role.CLIENT_HR)
-                || roles.contains(com.findingroots.frdaily.security.domain.Role.CLIENT_TECH_LOGIN)) {
+                || roles.contains(com.findingroots.frdaily.security.domain.Role.CLIENT_TECH_LOGIN)
+                || roles.contains(com.findingroots.frdaily.security.domain.Role.FR_ADMIN)
+                || roles.contains(com.findingroots.frdaily.security.domain.Role.FR_HR)
+                || roles.contains(com.findingroots.frdaily.security.domain.Role.FR_TECH_LOGIN)) {
             return "CLIENT_STAFF_ADMIN";
         }
         return RoleHierarchyHelper.ROLE_EMPLOYEE;

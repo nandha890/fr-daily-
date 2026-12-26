@@ -7,6 +7,9 @@ export interface FrEmployee {
   department: string;
   designation: string;
   role: string;
+  systemRole?: string;
+  reportingManagerId?: string;
+  reportingManagerName?: string;
   status: 'ACTIVE' | 'ON_LEAVE' | 'INACTIVE';
   joiningDate: string;
 }
@@ -31,6 +34,7 @@ export interface FrLeaveRequest {
   employeeId: string;
   employeeName: string;
   department: string;
+  applicantRole?: string;
   leaveType: 'CASUAL' | 'SICK' | 'PAID' | 'EMERGENCY';
   startDate: string;
   endDate: string;
@@ -39,6 +43,7 @@ export interface FrLeaveRequest {
   status: 'PENDING' | 'APPROVED' | 'REJECTED';
   appliedAt: string;
   reviewedAt?: string;
+  reviewedBy?: string;
 }
 
 export interface FrTask {
@@ -67,13 +72,95 @@ export const RAM_EMPLOYEE: FrEmployee = {
   employeeId: 'FR-002',
   fullName: 'ram',
   email: 'ram@gmail.com',
-  phone: '+91 98765 43210',
+  phone: '+91 98480 40002',
   department: 'Engineering & Development',
   designation: 'Software Developer',
-  role: 'Software Developer',
+  role: 'Finding Roots Employee',
+  systemRole: 'FR_EMPLOYEE',
+  reportingManagerId: 'FR-RM-01',
+  reportingManagerName: 'Kiran Patel',
   status: 'ACTIVE',
   joiningDate: '2026-11-01',
 };
+
+export const DEFAULT_FR_CORE_TEAM: FrEmployee[] = [
+  {
+    id: 'fr-emp-mgr-01',
+    employeeId: 'FR-MGR-01',
+    fullName: 'Aarav Sharma',
+    email: 'fr.manager@findingroots.com',
+    phone: '+91 98480 41111',
+    department: 'Engineering & Operations',
+    designation: 'Finding Roots Manager',
+    role: 'Finding Roots Manager',
+    systemRole: 'FR_MANAGER',
+    reportingManagerId: 'FR-ADM-01',
+    reportingManagerName: 'Nandha Super Admin',
+    status: 'ACTIVE',
+    joiningDate: '2026-12-01',
+  },
+  {
+    id: 'fr-emp-hr-01',
+    employeeId: 'FR-HR-01',
+    fullName: 'Meera Reddy',
+    email: 'fr.hr@findingroots.com',
+    phone: '+91 98480 43333',
+    department: 'People Operations & HR',
+    designation: 'Finding Roots HR Manager',
+    role: 'Finding Roots HR Manager',
+    systemRole: 'FR_HR',
+    reportingManagerId: 'FR-ADM-01',
+    reportingManagerName: 'Nandha Super Admin',
+    status: 'ACTIVE',
+    joiningDate: '2026-12-05',
+  },
+  {
+    id: 'fr-emp-rm-01',
+    employeeId: 'FR-RM-01',
+    fullName: 'Kiran Patel',
+    email: 'fr.rm@findingroots.com',
+    phone: '+91 98480 42222',
+    department: 'Engineering & Development',
+    designation: 'Finding Roots Reporting Manager',
+    role: 'Finding Roots Reporting Manager',
+    systemRole: 'FR_REPORTING_MANAGER',
+    reportingManagerId: 'FR-MGR-01',
+    reportingManagerName: 'Aarav Sharma',
+    status: 'ACTIVE',
+    joiningDate: '2026-12-10',
+  },
+  RAM_EMPLOYEE,
+  {
+    id: 'fr-emp-adm-02',
+    employeeId: 'FR-ADM-02',
+    fullName: 'Divya Nair',
+    email: 'fr.admin@findingroots.com',
+    phone: '+91 98480 44444',
+    department: 'Platform Operations & Executive',
+    designation: 'Operations Administrator',
+    role: 'Operations Administrator',
+    systemRole: 'FR_ADMIN',
+    reportingManagerId: 'FR-ADM-01',
+    reportingManagerName: 'Nandha Super Admin',
+    status: 'ACTIVE',
+    joiningDate: '2026-12-01',
+  },
+  {
+    id: 'fr-emp-tech-01',
+    employeeId: 'FR-TECH-01',
+    fullName: 'Karthik Verma',
+    email: 'fr.tech@findingroots.com',
+    phone: '+91 98480 45555',
+    department: 'Technical Support & Infrastructure',
+    designation: 'Technical Support Engineer',
+    role: 'Technical Support Engineer',
+    systemRole: 'FR_TECH_LOGIN',
+    reportingManagerId: 'FR-MGR-01',
+    reportingManagerName: 'Aarav Sharma',
+    status: 'ACTIVE',
+    joiningDate: '2026-12-01',
+  },
+];
 
 export const RAM_NOV_ATTENDANCE: FrAttendanceRecord[] = [
   {
@@ -310,33 +397,35 @@ export const frEmployeeService = {
       console.error('Error loading Finding Roots employees:', e);
     }
 
-    // Exclude Nandha Super Admin (who is client admin, not internal employee)
+    // Exclude top Platform Owner (FR-ADM-01 / nandha) from operational staff list
     employees = employees.filter(
       (e) =>
         e.id !== 'fr-emp-001' &&
         e.employeeId !== 'FR-001' &&
+        e.employeeId !== 'FR-ADM-01' &&
         !e.fullName.toLowerCase().includes('nandha') &&
         !e.email.toLowerCase().includes('nandha')
     );
 
-    // Ensure Ram (FR-002) is present with his role in Finding Roots internal staff
-    const ramIndex = employees.findIndex(
-      (e) =>
-        e.fullName.toLowerCase() === 'ram' ||
-        e.employeeId === 'FR-002' ||
-        e.email === 'ram@gmail.com'
-    );
-    if (ramIndex === -1) {
-      employees = [RAM_EMPLOYEE, ...employees];
-    } else {
-      employees[ramIndex] = {
-        ...employees[ramIndex],
-        designation: employees[ramIndex].designation || 'Software Developer',
-        role: employees[ramIndex].role && employees[ramIndex].role !== 'Internal Staff' && employees[ramIndex].role !== 'FR_TECH'
-          ? employees[ramIndex].role
-          : 'Software Developer',
-      };
-    }
+    // Ensure all seeded Finding Roots internal team roles (Manager, HR, Reporting Manager, Employee, Admin, Tech) exist
+    DEFAULT_FR_CORE_TEAM.forEach((seedEmp) => {
+      const idx = employees.findIndex(
+        (e) =>
+          e.employeeId === seedEmp.employeeId ||
+          e.email.toLowerCase() === seedEmp.email.toLowerCase()
+      );
+      if (idx === -1) {
+        employees.push(seedEmp);
+      } else {
+        employees[idx] = {
+          ...employees[idx],
+          systemRole: seedEmp.systemRole || employees[idx].systemRole,
+          reportingManagerId: seedEmp.reportingManagerId || employees[idx].reportingManagerId,
+          reportingManagerName: seedEmp.reportingManagerName || employees[idx].reportingManagerName,
+        };
+      }
+    });
+
     localStorage.setItem(EMPLOYEES_STORAGE_KEY, JSON.stringify(employees));
     return employees;
   },
@@ -539,7 +628,8 @@ export const frEmployeeService = {
 
   updateLeaveStatus: (
     id: string,
-    status: 'APPROVED' | 'REJECTED' | 'PENDING'
+    status: 'APPROVED' | 'REJECTED' | 'PENDING',
+    reviewedBy?: string
   ): FrLeaveRequest | null => {
     const list = frEmployeeService.getLeaves();
     const index = list.findIndex((l) => l.id === id);
@@ -549,6 +639,7 @@ export const frEmployeeService = {
       ...list[index],
       status,
       reviewedAt: new Date().toISOString().split('T')[0],
+      reviewedBy: reviewedBy || list[index].reviewedBy,
     };
     localStorage.setItem(LEAVES_STORAGE_KEY, JSON.stringify(list));
     return list[index];
@@ -656,13 +747,84 @@ export const frEmployeeService = {
   getPositions: (): FrPosition[] => {
     try {
       const raw = localStorage.getItem(FR_POSITIONS_KEY);
-      return raw ? JSON.parse(raw) : [];
+      if (raw !== null) {
+        const parsed = JSON.parse(raw);
+        return Array.isArray(parsed) ? parsed : [];
+      }
+    } catch {
+      return [];
+    }
+    const defaults: FrPosition[] = [
+      {
+        id: 'FR-POS-1',
+        title: 'Full Stack Software Engineer',
+        department: 'Engineering & Development',
+        openings: 2,
+        status: 'Open',
+        createdAt: '2026-12-01',
+      },
+      {
+        id: 'FR-POS-2',
+        title: 'Technical Support & Cloud Engineer',
+        department: 'Technical Support & Infrastructure',
+        openings: 2,
+        status: 'Open',
+        createdAt: '2026-12-05',
+      },
+      {
+        id: 'FR-POS-3',
+        title: 'Client Onboarding & Success Specialist',
+        department: 'Sales & Client Success',
+        openings: 1,
+        status: 'Open',
+        createdAt: '2026-12-10',
+      },
+    ];
+    localStorage.setItem(FR_POSITIONS_KEY, JSON.stringify(defaults));
+    return defaults;
+  },
+  savePositions: (list: FrPosition[]) => {
+    localStorage.setItem(FR_POSITIONS_KEY, JSON.stringify(list));
+  },
+
+  getReferrals: (): FrReferralRecord[] => {
+    try {
+      const raw = localStorage.getItem(FR_REFERRALS_KEY);
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed : [];
     } catch {
       return [];
     }
   },
-  savePositions: (list: FrPosition[]) => {
-    localStorage.setItem(FR_POSITIONS_KEY, JSON.stringify(list));
+  saveReferrals: (list: FrReferralRecord[]) => {
+    localStorage.setItem(FR_REFERRALS_KEY, JSON.stringify(list));
+  },
+
+  getPerformanceFlags: (): FrPerformanceFlag[] => {
+    try {
+      const raw = localStorage.getItem(FR_PERF_FLAGS_KEY);
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  },
+  flagEmployeePerformance: (flag: FrPerformanceFlag): FrPerformanceFlag[] => {
+    const existing = frEmployeeService
+      .getPerformanceFlags()
+      .filter((f) => f.employeeId.trim().toUpperCase() !== flag.employeeId.trim().toUpperCase());
+    const next = [flag, ...existing];
+    localStorage.setItem(FR_PERF_FLAGS_KEY, JSON.stringify(next));
+    return next;
+  },
+  clearPerformanceFlag: (employeeId: string): FrPerformanceFlag[] => {
+    const next = frEmployeeService
+      .getPerformanceFlags()
+      .filter((f) => f.employeeId.trim().toUpperCase() !== employeeId.trim().toUpperCase());
+    localStorage.setItem(FR_PERF_FLAGS_KEY, JSON.stringify(next));
+    return next;
   },
 
   getHiredRecords: (): FrHiredRecord[] => {
@@ -1049,6 +1211,30 @@ export interface FrTeamAccessEntry {
   updatedAt: string;
 }
 
+export interface FrReferralRecord {
+  id: string;
+  positionId?: string;
+  positionTitle: string;
+  department: string;
+  candidateName: string;
+  candidatePhone: string;
+  candidateEmail: string;
+  notes: string;
+  referredByEmployeeId: string;
+  referredByName: string;
+  status: 'Submitted' | 'In Review' | 'Hired';
+  createdAt: string;
+}
+
+export interface FrPerformanceFlag {
+  employeeId: string;
+  employeeName: string;
+  reason: string;
+  flaggedBy: string;
+  flaggedByRole: string;
+  flaggedAt: string;
+}
+
 const FR_POSITIONS_KEY = 'frdaily_fr_positions';
 const FR_HIRED_KEY = 'frdaily_fr_hired';
 const FR_ONBOARDING_KEY = 'frdaily_fr_onboarding';
@@ -1059,4 +1245,6 @@ const FR_PERFORMANCE_KEY = 'frdaily_fr_performance';
 const FR_TRAINING_KEY = 'frdaily_fr_training';
 const FR_EXIT_KEY = 'frdaily_fr_exit';
 const FR_TEAM_ACCESS_KEY = 'frdaily_fr_team_access';
+const FR_REFERRALS_KEY = 'frdaily_fr_referrals';
+const FR_PERF_FLAGS_KEY = 'frdaily_fr_performance_flags';
 

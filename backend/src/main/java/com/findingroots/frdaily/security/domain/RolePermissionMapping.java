@@ -17,17 +17,34 @@ public final class RolePermissionMapping {
                 Permission.MAINTAIN, Permission.STORE, Permission.BACKUP, Permission.ASSIGN
         ));
 
+        MAPPINGS.put(Role.FR_MANAGER, EnumSet.of(
+                Permission.USE, Permission.VIEW, Permission.EDIT, Permission.CONTROL,
+                Permission.ASSIGN, Permission.DELEGATE, Permission.CHANGE
+        ));
+
+        MAPPINGS.put(Role.FR_REPORTING_MANAGER, EnumSet.of(
+                Permission.USE, Permission.VIEW, Permission.EDIT,
+                Permission.ASSIGN, Permission.DELEGATE, Permission.CHANGE
+        ));
+
+        MAPPINGS.put(Role.FR_HR, EnumSet.of(
+                Permission.USE, Permission.VIEW, Permission.ASSIGN, Permission.DELEGATE,
+                Permission.EDIT, Permission.CHANGE, Permission.STORE
+        ));
+
+        MAPPINGS.put(Role.FR_EMPLOYEE, EnumSet.of(
+                Permission.USE, Permission.VIEW
+        ));
+
         MAPPINGS.put(Role.FR_TECH_LOGIN, EnumSet.of(
                 Permission.USE, Permission.VIEW, Permission.EDIT, Permission.CHANGE,
                 Permission.MAINTAIN, Permission.STORE, Permission.BACKUP
         ));
 
         MAPPINGS.put(Role.FR_ADMIN, EnumSet.of(
-                Permission.USE, Permission.VIEW, Permission.EDIT, Permission.MAINTAIN
-        ));
-
-        MAPPINGS.put(Role.FR_HR, EnumSet.of(
-                Permission.USE, Permission.VIEW, Permission.ASSIGN, Permission.DELEGATE
+                Permission.USE, Permission.VIEW, Permission.EDIT, Permission.CONTROL,
+                Permission.CHANGE, Permission.DELETE, Permission.DELEGATE,
+                Permission.MAINTAIN, Permission.STORE, Permission.BACKUP, Permission.ASSIGN
         ));
 
         // --- Client Organization Roles (Tenant-Scoped) ---

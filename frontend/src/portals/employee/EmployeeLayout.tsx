@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
+import { Outlet, Link, useLocation, useNavigate, Navigate } from 'react-router-dom';
 import {
   LayoutDashboard,
   Briefcase,
@@ -73,6 +73,18 @@ export default function EmployeeLayout() {
     };
   }, [location.pathname, navigate]);
 
+  if (!localStorage.getItem('frdaily_token')) {
+    return <Navigate to="/auth/login" replace />;
+  }
+
+  const rawRoles: string[] = Array.isArray(user?.roles) ? user.roles : [];
+  if (
+    rawRoles.some((r) => r.startsWith('FR_') || r.startsWith('ROLE_FR_')) &&
+    !rawRoles.some((r) => r.startsWith('CLIENT_') || r.startsWith('ROLE_CLIENT_'))
+  ) {
+    return <Navigate to="/portal/finding-roots/dashboard" replace />;
+  }
+
   // Use name and role from logged in user or defaults
   const userName = user?.fullName || 'Nandha';
   const userRole = 'Client Employee';
@@ -123,12 +135,6 @@ export default function EmployeeLayout() {
       requiredPerm: ['ONBOARDING'],
     },
     {
-      name: 'Performance & Appraisal',
-      path: '/portal/employee/performance',
-      alias: [],
-      icon: TrendingUp,
-    },
-    {
       name: 'People Management',
       path: '/portal/employee/people',
       alias: ['/portal/employee/team', '/portal/employee/employees'],
@@ -142,11 +148,10 @@ export default function EmployeeLayout() {
       requiredPerm: ['ATTENDANCE', 'LEAVES'],
     },
     {
-      name: 'Task Management',
-      path: '/portal/employee/tasks',
+      name: 'Performance & Appraisal',
+      path: '/portal/employee/performance',
       alias: [],
-      icon: ListTodo,
-      requiredPerm: ['TASKS'],
+      icon: TrendingUp,
     },
     {
       name: 'Train & Accelerate',
@@ -154,6 +159,13 @@ export default function EmployeeLayout() {
       alias: ['/portal/employee/training'],
       icon: GraduationCap,
       requiredPerm: ['TRAINING'],
+    },
+    {
+      name: 'Task Management',
+      path: '/portal/employee/tasks',
+      alias: ['/portal/employee/task-management'],
+      icon: ListTodo,
+      requiredPerm: ['TASKS'],
     },
     {
       name: 'Exit & Alumni',
@@ -182,6 +194,13 @@ export default function EmployeeLayout() {
     if (location.pathname.startsWith(path)) return true;
     return alias.some((a) => location.pathname.startsWith(a));
   };
+
+  const matchedProtected = allMenuItems.find(
+    (item) => item.requiredPerm && isNavActive(item.path, item.alias, item.exact)
+  );
+  if (matchedProtected && !hasModuleAccess(matchedProtected.requiredPerm)) {
+    return <Navigate to="/portal/employee/overview" replace />;
+  }
 
   return (
     <div className="min-h-screen bg-[#f8fafc] flex flex-col md:flex-row font-sans antialiased text-slate-800">

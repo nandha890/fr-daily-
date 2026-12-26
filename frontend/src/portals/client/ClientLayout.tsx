@@ -19,7 +19,6 @@ import {
   Menu,
   X,
   Wallet,
-  MessageSquareWarning,
   FileText
 } from 'lucide-react';
 import { rbacApi } from '../../services/api';
@@ -73,15 +72,33 @@ export default function ClientLayout() {
     };
   }, [location.pathname, navigate]);
 
+  if (!localStorage.getItem('frdaily_token')) {
+    return <Navigate to="/auth/login" replace />;
+  }
+
   // Strict permission check: Redirect Client Employees to their self-service workspace
   if (user?.roles?.includes('CLIENT_EMPLOYEE') || user?.roles?.includes('ROLE_CLIENT_EMPLOYEE')) {
     return <Navigate to="/portal/employee/overview" replace />;
   }
 
   const rawRoles: string[] = Array.isArray(user?.roles) ? user.roles : [];
+  const hasClientRole = rawRoles.some((r) => r.startsWith('CLIENT_') || r.startsWith('ROLE_CLIENT_'));
+  const hasFrRole = rawRoles.some((r) => r.startsWith('FR_') || r.startsWith('ROLE_FR_'));
+  if (hasFrRole && !hasClientRole) {
+    return <Navigate to="/portal/finding-roots/dashboard" replace />;
+  }
+
   const isReportingManager = rawRoles.includes('CLIENT_RM1') || rawRoles.includes('ROLE_CLIENT_RM1');
   const isManager = rawRoles.includes('CLIENT_RM2') || rawRoles.includes('ROLE_CLIENT_RM2');
   const isHr = !isManager && !isReportingManager && (rawRoles.includes('CLIENT_HR') || rawRoles.includes('ROLE_CLIENT_HR'));
+
+  const subPath = location.pathname.replace(/^\/portal\/client\/?/, '').split('/')[0].toLowerCase();
+  if (isReportingManager && ['payroll', 'policies', 'hr-policies', 'roles', 'users', 'subscription', 'audit-log'].includes(subPath)) {
+    return <Navigate to="/portal/client" replace />;
+  }
+  if (isHr && ['tasks', 'roles', 'users', 'subscription', 'audit-log'].includes(subPath)) {
+    return <Navigate to="/portal/client" replace />;
+  }
 
   const formatRoleName = () => {
     if (rawRoles.includes('CLIENT_SUPER_ADMIN') || rawRoles.includes('ROLE_CLIENT_SUPER_ADMIN')) return 'Client Super Admin';
@@ -157,13 +174,6 @@ export default function ClientLayout() {
       allowHr: true,
     },
     {
-      name: 'Employee Relations',
-      path: '/portal/client/relations',
-      icon: MessageSquareWarning,
-      allowReportingManager: false,
-      allowHr: true,
-    },
-    {
       name: 'Performance & Appraisal',
       path: '/portal/client/performance',
       icon: TrendingUp,
@@ -232,8 +242,18 @@ export default function ClientLayout() {
     if (path === '/portal/client/people') {
       return location.pathname.startsWith('/portal/client/people') || location.pathname.startsWith('/portal/client/employees');
     }
-    if (path === '/portal/client/leaves' || path === '/portal/client/leave') {
-      return location.pathname.startsWith('/portal/client/leaves') || location.pathname.startsWith('/portal/client/leave');
+    if (path === '/portal/client/attendance') {
+      return (
+        location.pathname.startsWith('/portal/client/attendance') ||
+        location.pathname.startsWith('/portal/client/leaves') ||
+        location.pathname.startsWith('/portal/client/leave')
+      );
+    }
+    if (path === '/portal/client/policies') {
+      return location.pathname.startsWith('/portal/client/policies') || location.pathname.startsWith('/portal/client/hr-policies');
+    }
+    if (path === '/portal/client/roles') {
+      return location.pathname.startsWith('/portal/client/roles') || location.pathname.startsWith('/portal/client/users');
     }
     if (path === '/portal/client/exit') {
       return location.pathname.startsWith('/portal/client/exit') || location.pathname.startsWith('/portal/client/alumni');
@@ -364,9 +384,6 @@ export default function ClientLayout() {
                 setSearchQuery('');
               } else if (q.includes('salary') || q.includes('payslip') || q.includes('payroll')) {
                 navigate('/portal/client/payroll');
-                setSearchQuery('');
-              } else if (q.includes('complaint') || q.includes('relation') || q.includes('conflict')) {
-                navigate('/portal/client/relations');
                 setSearchQuery('');
               } else if (q.includes('polic') || q.includes('rule') || q.includes('compliance')) {
                 navigate('/portal/client/policies');

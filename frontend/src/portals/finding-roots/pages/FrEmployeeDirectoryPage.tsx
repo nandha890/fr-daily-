@@ -13,6 +13,7 @@ import { Modal } from '../../../components/common/Modal';
 import { toast } from '../../../components/common/Toast';
 import { frEmployeeService, FrEmployee } from '../../../services/frEmployeeService';
 import { useDateFormat, formatDisplayDate } from '../../../utils/dateFormat';
+import { getStoredFrUser, normalizeFrRole } from '../../../utils/frRoleAccess';
 
 const DEPARTMENTS = [
   'All Departments',
@@ -25,6 +26,13 @@ const DEPARTMENTS = [
 
 export const FrEmployeeDirectoryPage: React.FC = () => {
   const dateFmt = useDateFormat();
+  const frUser = getStoredFrUser();
+  const callerRole = normalizeFrRole(frUser.roles);
+  const canManageDirectory =
+    callerRole === 'FR_SUPER_ADMIN' ||
+    callerRole === 'FR_ADMIN' ||
+    callerRole === 'FR_HR' ||
+    callerRole === 'FR_MANAGER';
   const [employees, setEmployees] = useState<FrEmployee[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedDept, setSelectedDept] = useState('All Departments');
@@ -124,13 +132,15 @@ export const FrEmployeeDirectoryPage: React.FC = () => {
           </p>
         </div>
 
-        <button
-          onClick={() => setAddModalOpen(true)}
-          className="inline-flex items-center space-x-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl shadow-xs transition-colors cursor-pointer self-start sm:self-center"
-        >
-          <Plus className="w-4 h-4" />
-          <span>Add Finding Roots Employee</span>
-        </button>
+        {canManageDirectory && (
+          <button
+            onClick={() => setAddModalOpen(true)}
+            className="inline-flex items-center space-x-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl shadow-xs transition-colors cursor-pointer self-start sm:self-center"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Add Finding Roots Employee</span>
+          </button>
+        )}
       </div>
 
       {/* 4 Quick Stat Summary Cards */}
@@ -209,11 +219,11 @@ export const FrEmployeeDirectoryPage: React.FC = () => {
           />
         </div>
 
-        <div className="flex items-center space-x-2">
+        <div className="flex items-center space-x-2 w-full sm:w-auto">
           <select
             value={selectedDept}
             onChange={(e) => setSelectedDept(e.target.value)}
-            className="text-xs border border-slate-200 rounded-lg px-3 py-2 bg-white text-slate-700 focus:outline-none focus:ring-1 focus:ring-blue-500 font-medium"
+            className="w-full sm:w-auto max-w-full text-xs border border-slate-200 rounded-lg px-3 py-2 bg-white text-slate-700 focus:outline-none focus:ring-1 focus:ring-blue-500 font-medium"
           >
             {DEPARTMENTS.map((dept) => (
               <option key={dept} value={dept}>
@@ -312,13 +322,15 @@ export const FrEmployeeDirectoryPage: React.FC = () => {
                         >
                           View Details
                         </button>
-                        <button
-                          onClick={() => handleDeleteEmployee(emp)}
-                          title="Remove staff member"
-                          className="p-1 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer inline-flex items-center"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
+                        {canManageDirectory && (
+                          <button
+                            onClick={() => handleDeleteEmployee(emp)}
+                            title="Remove staff member"
+                            className="p-1 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer inline-flex items-center"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
                       </td>
                     </tr>
                   );
@@ -462,7 +474,7 @@ export const FrEmployeeDirectoryPage: React.FC = () => {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-2 pt-2 border-t border-slate-200 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2 border-t border-slate-200 text-xs">
                 <div>
                   <span className="text-slate-400 block text-[10px] uppercase font-bold">Email</span>
                   <span className="font-semibold text-slate-800">{viewEmployee.email}</span>

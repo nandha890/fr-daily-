@@ -72,8 +72,8 @@ public class PermissionService {
     }
 
     /**
-     * Enforces that only Finding Roots internal platform roles can access platform endpoints.
-     * Explicitly rejects CLIENT_SUPER_ADMIN and other client tenant roles.
+     * Enforces that only Finding Roots platform governance roles (Super Admin, Admin, Tech Login)
+     * can access platform-level client/subscription/monitoring endpoints.
      */
     public boolean isPlatformAccess(Authentication auth) {
         UserPrincipal principal = extractPrincipal(auth);
@@ -81,6 +81,15 @@ public class PermissionService {
 
         if (!principal.isPlatformUser()) {
             log.warn("Platform access attempt rejected for tenant user [{}] with roles: {}",
+                    principal.getUsername(), principal.getRoles());
+            return false;
+        }
+
+        boolean hasGovernanceRole = principal.hasRole(Role.FR_SUPER_ADMIN)
+                || principal.hasRole(Role.FR_ADMIN)
+                || principal.hasRole(Role.FR_TECH_LOGIN);
+        if (!hasGovernanceRole) {
+            log.warn("Platform governance endpoint blocked for internal staff role [{}] with roles: {}",
                     principal.getUsername(), principal.getRoles());
             return false;
         }
@@ -94,7 +103,8 @@ public class PermissionService {
     public boolean isTechLogin(Authentication auth) {
         UserPrincipal principal = extractPrincipal(auth);
         if (principal == null) return false;
-        return principal.hasRole(Role.FR_SUPER_ADMIN) || principal.hasRole(Role.FR_TECH_LOGIN)
+        return principal.hasRole(Role.FR_SUPER_ADMIN) || principal.hasRole(Role.FR_ADMIN)
+                || principal.hasRole(Role.FR_TECH_LOGIN)
                 || principal.hasRole(Role.CLIENT_TECH_LOGIN);
     }
 

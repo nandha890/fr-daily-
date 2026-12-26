@@ -3,7 +3,7 @@ import { Sparkles } from 'lucide-react';
 import { LoginPage } from './portals/auth/LoginPage';
 import { LandingPage } from './portals/landing/LandingPage';
 import { FindingRootsLayout } from './portals/finding-roots/FindingRootsLayout';
-import { SuperAdminDashboardPage } from './portals/finding-roots/pages/SuperAdminDashboardPage';
+import { FindingRootsDashboardRouter } from './portals/finding-roots/pages/FrTeamDashboardPage';
 import { ClientsPage } from './portals/finding-roots/pages/ClientsPage';
 import { SubscriptionsPage } from './portals/finding-roots/pages/SubscriptionsPage';
 import { MonitoringPage } from './portals/finding-roots/pages/MonitoringPage';
@@ -19,7 +19,8 @@ import { FrEmployeeTaskPage } from './portals/finding-roots/pages/FrEmployeeTask
 import {
   FrHirePage,
   FrOnboardPage,
-  FrPayrollPage
+  FrPayrollPage,
+  FrHrPoliciesPage
 } from './portals/finding-roots/pages/FrTeamOperationsPages';
 import {
   FrPerformancePage,
@@ -48,7 +49,6 @@ import {
 } from './portals/client/pages/ClientModulePages';
 import {
   PayrollPage,
-  EmployeeRelationsPage,
   HrPoliciesPage
 } from './portals/client/pages/ClientHrModulesPages';
 import EmployeeLayout from './portals/employee/EmployeeLayout';
@@ -76,7 +76,7 @@ export default function App() {
       {/* Finding Roots Internal Platform Portal */}
       <Route path="/portal/finding-roots" element={<FindingRootsLayout />}>
         <Route index element={<Navigate to="dashboard" replace />} />
-        <Route path="dashboard" element={<SuperAdminDashboardPage />} />
+        <Route path="dashboard" element={<FindingRootsDashboardRouter />} />
         <Route path="clients" element={<ClientsPage />} />
         <Route path="subscriptions" element={<SubscriptionsPage />} />
         <Route path="monitoring" element={<MonitoringPage />} />
@@ -95,6 +95,7 @@ export default function App() {
         <Route path="leaves" element={<FrEmployeeLeavePage />} />
         <Route path="leave-management" element={<FrEmployeeLeavePage />} />
         <Route path="payroll" element={<FrPayrollPage />} />
+        <Route path="policies" element={<FrHrPoliciesPage />} />
         <Route path="performance" element={<FrPerformancePage />} />
         <Route path="training" element={<FrTrainAcceleratePage />} />
         <Route path="train" element={<FrTrainAcceleratePage />} />
@@ -142,7 +143,6 @@ export default function App() {
         <Route path="documents" element={<DocumentVerificationPage />} />
         <Route path="tasks" element={<TaskManagementPage />} />
         <Route path="payroll" element={<PayrollPage />} />
-        <Route path="relations" element={<EmployeeRelationsPage />} />
         <Route path="policies" element={<HrPoliciesPage />} />
         <Route path="hr-policies" element={<HrPoliciesPage />} />
         <Route
@@ -184,6 +184,7 @@ export default function App() {
         <Route path="leave" element={<EmployeeAttendancePage />} />
         <Route path="leaves" element={<EmployeeAttendancePage />} />
         <Route path="tasks" element={<EmployeeTasksPage />} />
+        <Route path="task-management" element={<EmployeeTasksPage />} />
         <Route path="train" element={<EmployeeTrainPage />} />
         <Route path="training" element={<EmployeeTrainPage />} />
         <Route path="exit" element={<EmployeeExitPage />} />
@@ -191,6 +192,7 @@ export default function App() {
         <Route path="roles" element={<EmployeeRolesPage />} />
         <Route path="profile" element={<EmployeeRolesPage />} />
         <Route path="settings" element={<EmployeeSettingsPage />} />
+        <Route path="*" element={<Navigate to="/portal/employee/overview" replace />} />
       </Route>
 
       {/* Redesigned FR Daily Public Landing Page */}

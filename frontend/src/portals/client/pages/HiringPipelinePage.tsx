@@ -206,7 +206,7 @@ export default function HiringPipelinePage() {
       </div>
 
       {/* Tabs */}
-      <div className="flex items-center space-x-2 border-b border-slate-200 pb-2">
+      <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 pb-2">
         <button
           onClick={() => setActiveTab('pipeline')}
           className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
@@ -402,7 +402,7 @@ export default function HiringPipelinePage() {
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-bold text-slate-700 mb-1">Department</label>
               <select
@@ -430,7 +430,7 @@ export default function HiringPipelinePage() {
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-bold text-slate-700 mb-1">Work Location</label>
               <input
@@ -503,7 +503,7 @@ export default function HiringPipelinePage() {
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-bold text-slate-700 mb-1">Email Address</label>
               <input

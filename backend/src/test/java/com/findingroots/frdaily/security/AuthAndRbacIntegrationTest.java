@@ -66,10 +66,28 @@ public class AuthAndRbacIntegrationTest {
     void testPasswordLogin() {
         try {
             TenantContext.setTenantId(TenantContext.PLATFORM_TENANT);
-            // 1. Platform Super Admin
+            // 1. Platform Super Admin & Internal Finding Roots Hierarchy
             AuthResponse platformAdmin = authService.loginWithPassword("nandha.naiduuu@gmail.com", "nandha@890");
             assertNotNull(platformAdmin.getAccessToken());
             assertTrue(platformAdmin.getUser().getRoles().contains(Role.FR_SUPER_ADMIN));
+
+            AuthResponse frManager = authService.loginWithPassword("fr.manager@findingroots.com", "nandha@890");
+            assertTrue(frManager.getUser().getRoles().contains(Role.FR_MANAGER));
+
+            AuthResponse frHr = authService.loginWithPassword("fr.hr@findingroots.com", "nandha@890");
+            assertTrue(frHr.getUser().getRoles().contains(Role.FR_HR));
+
+            AuthResponse frRm = authService.loginWithPassword("fr.rm@findingroots.com", "nandha@890");
+            assertTrue(frRm.getUser().getRoles().contains(Role.FR_REPORTING_MANAGER));
+
+            AuthResponse frEmp = authService.loginWithPassword("ram@gmail.com", "nandha@890");
+            assertTrue(frEmp.getUser().getRoles().contains(Role.FR_EMPLOYEE));
+
+            AuthResponse frOpsAdmin = authService.loginWithPassword("fr.admin@findingroots.com", "nandha@890");
+            assertTrue(frOpsAdmin.getUser().getRoles().contains(Role.FR_ADMIN));
+
+            AuthResponse frTech = authService.loginWithPassword("fr.tech@findingroots.com", "nandha@890");
+            assertTrue(frTech.getUser().getRoles().contains(Role.FR_TECH_LOGIN));
 
             // 2. Client Super Admin, Manager, Reporting Manager & Employee
             TenantContext.setTenantId("nandha-org");
@@ -125,8 +143,18 @@ public class AuthAndRbacIntegrationTest {
                 .build();
         Authentication employeeAuth = new UsernamePasswordAuthenticationToken(clientEmployee, null, clientEmployee.getAuthorities());
 
-        // 1. Check Platform Access
+        // 1. Check Platform Governance Access & FR Internal Isolation
+        UserPrincipal frEmpPrincipal = UserPrincipal.builder()
+                .id("u4")
+                .email("ram@gmail.com")
+                .tenantId(TenantContext.PLATFORM_TENANT)
+                .employeeId("FR-002")
+                .roles(Set.of(Role.FR_EMPLOYEE))
+                .build();
+        Authentication frEmpAuth = new UsernamePasswordAuthenticationToken(frEmpPrincipal, null, frEmpPrincipal.getAuthorities());
+
         assertTrue(permissionService.isPlatformAccess(frAdminAuth), "FR Super Admin must have platform access");
+        assertFalse(permissionService.isPlatformAccess(frEmpAuth), "FR Employee must NOT access platform governance APIs");
         assertFalse(permissionService.isPlatformAccess(clientAdminAuth), "Client Super Admin must NOT have platform access");
         assertFalse(permissionService.isPlatformAccess(employeeAuth), "Employee must NOT have platform access");
 

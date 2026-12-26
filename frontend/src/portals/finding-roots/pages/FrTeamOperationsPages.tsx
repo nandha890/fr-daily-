@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   Briefcase,
   UserCheck,
@@ -6,6 +6,7 @@ import {
   MessageSquareWarning,
   ShieldCheck,
   Plus,
+  Send,
   Search,
   CheckCircle2,
   RefreshCw,
@@ -29,11 +30,19 @@ import {
   FrEmployee,
   FrPosition,
   FrHiredRecord,
+  FrReferralRecord,
   FrOnboardingItem,
   FrPayrollRecord,
   FrRelationCase,
   FrHrPolicy
 } from '../../../services/frEmployeeService';
+import {
+  canMonitorFrEmployee,
+  FrCanonicalRole,
+  getStoredFrUser,
+  inferFrRoleFromEmployee,
+  normalizeFrRole
+} from '../../../utils/frRoleAccess';
 import { useDateFormat, formatDisplayDate } from '../../../utils/dateFormat';
 
 const FR_DEPARTMENTS = [
@@ -52,8 +61,15 @@ const formatInr = (amount: number) =>
 // ============================================================================
 export const FrHirePage: React.FC = () => {
   const dateFmt = useDateFormat();
+  const frUser = getStoredFrUser();
+  const callerRole = normalizeFrRole(frUser.roles);
+  const callerEmpId = (frUser.employeeId || 'FR-ADM-01').trim();
+  const callerName = (frUser.fullName || 'Team Member').trim();
+  const canManageHiring = callerRole !== 'FR_EMPLOYEE' && callerRole !== 'FR_TECH_LOGIN';
+
   const [positions, setPositions] = useState<FrPosition[]>([]);
   const [hiredList, setHiredList] = useState<FrHiredRecord[]>([]);
+  const [referrals, setReferrals] = useState<FrReferralRecord[]>([]);
   const [selectedHired, setSelectedHired] = useState<FrHiredRecord | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedDept, setSelectedDept] = useState('All departments');
@@ -63,6 +79,15 @@ export const FrHirePage: React.FC = () => {
   const [posTitle, setPosTitle] = useState('');
   const [posDept, setPosDept] = useState(FR_DEPARTMENTS[0]);
   const [posOpenings, setPosOpenings] = useState('1');
+
+  // Refer a Friend Modal
+  const [referOpen, setReferOpen] = useState(false);
+  const [refPosId, setRefPosId] = useState('');
+  const [refName, setRefName] = useState('');
+  const [refPhone, setRefPhone] = useState('');
+  const [refEmail, setRefEmail] = useState('');
+  const [refNotes, setRefNotes] = useState('');
+  const [activeRefId, setActiveRefId] = useState<string | null>(null);
 
   // Hire Candidate Modal (directly creates real FR Employee + Hired Record + Onboarding)
   const [hireModalOpen, setHireModalOpen] = useState(false);
@@ -79,8 +104,13 @@ export const FrHirePage: React.FC = () => {
   const loadData = () => {
     const pos = frEmployeeService.getPositions();
     const hired = frEmployeeService.getHiredRecords();
+    const refs = frEmployeeService.getReferrals();
     setPositions(pos);
     setHiredList(hired);
+    setReferrals(refs);
+    if (!refPosId && pos.length > 0) {
+      setRefPosId(pos[0].id);
+    }
     if (hired.length > 0 && !selectedHired) {
       setSelectedHired(hired[0]);
     }
@@ -89,6 +119,58 @@ export const FrHirePage: React.FC = () => {
   useEffect(() => {
     loadData();
   }, []);
+
+  const visibleReferrals = useMemo(() => {
+    if (canManageHiring) return referrals;
+    return referrals.filter(
+      (r) => r.referredByEmployeeId.trim().toLowerCase() === callerEmpId.toLowerCase()
+    );
+  }, [referrals, canManageHiring, callerEmpId]);
+
+  const handleOpenReferModal = (pos?: FrPosition) => {
+    const openFirst = pos || positions.find((p) => p.status === 'Open') || positions[0];
+    setRefPosId(openFirst?.id || '');
+    setReferOpen(true);
+  };
+
+  const handleSubmitReferral = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!refName.trim() || !refPhone.trim()) {
+      toast.error('Please enter your friend name and phone number.');
+      return;
+    }
+    const pos = positions.find((p) => p.id === refPosId) || positions[0];
+    const created: FrReferralRecord = {
+      id: `FR-REF-${Date.now().toString().slice(-4)}`,
+      positionId: pos?.id,
+      positionTitle: pos?.title || 'General Opening',
+      department: pos?.department || FR_DEPARTMENTS[0],
+      candidateName: refName.trim(),
+      candidatePhone: refPhone.trim(),
+      candidateEmail: refEmail.trim() || 'candidate@referral.internal',
+      notes: refNotes.trim() || 'Recommended by Finding Roots team member.',
+      referredByEmployeeId: callerEmpId,
+      referredByName: callerName,
+      status: 'Submitted',
+      createdAt: new Date().toISOString().split('T')[0],
+    };
+    const next = [created, ...referrals];
+    frEmployeeService.saveReferrals(next);
+    setReferrals(next);
+    setReferOpen(false);
+    setRefName('');
+    setRefPhone('');
+    setRefEmail('');
+    setRefNotes('');
+    toast.success(`Referral submitted for ${created.candidateName}.`);
+  };
+
+  const handleUpdateReferralStatus = (id: string, status: 'Submitted' | 'In Review' | 'Hired') => {
+    const next = referrals.map((r) => (r.id === id ? { ...r, status } : r));
+    frEmployeeService.saveReferrals(next);
+    setReferrals(next);
+    toast.success(`Referral status updated to ${status}.`);
+  };
 
   const handleAddPosition = (e: React.FormEvent) => {
     e.preventDefault();
@@ -178,6 +260,13 @@ export const FrHirePage: React.FC = () => {
       frEmployeeService.savePositions(nextPos);
     }
 
+    if (activeRefId) {
+      const nextRefs = referrals.map((r) => (r.id === activeRefId ? { ...r, status: 'Hired' as const } : r));
+      frEmployeeService.saveReferrals(nextRefs);
+      setReferrals(nextRefs);
+      setActiveRefId(null);
+    }
+
     toast.success(`${createdEmp.fullName} (${createdEmp.employeeId}) hired and added to Finding Roots team & onboarding!`);
     setCandName('');
     setCandEmail('');
@@ -200,29 +289,45 @@ export const FrHirePage: React.FC = () => {
         <div>
           <div className="flex items-center space-x-2 text-xs font-semibold text-slate-500 uppercase tracking-wider">
             <Briefcase className="w-4 h-4 text-blue-600" />
-            <span>Finding Roots Staff Management</span>
+            <span>{canManageHiring ? 'Finding Roots Staff Management' : 'Openings & Friend Referrals'}</span>
           </div>
           <h1 className="text-2xl font-bold text-slate-900 tracking-tight mt-1">Hire (Internal Team)</h1>
           <p className="text-xs text-slate-500 mt-0.5">
-            Create open roles for Finding Roots, hire new internal staff, and automatically sync them to Employee Directory and Onboard.
+            {canManageHiring
+              ? 'Post open roles at Finding Roots, review employee friend referrals, and hire new team members.'
+              : 'Explore current job openings at Finding Roots and refer your friends or people you know.'}
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <button
-            onClick={() => setHireModalOpen(true)}
-            className="inline-flex items-center space-x-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow-xs cursor-pointer"
+            onClick={() => handleOpenReferModal()}
+            className="inline-flex items-center space-x-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl shadow-xs cursor-pointer"
           >
-            <UserCheck className="w-4 h-4" />
-            <span>Hire &amp; Add to Team</span>
+            <Send className="w-3.5 h-3.5" />
+            <span>Refer Friend</span>
           </button>
-          <button
-            onClick={() => setAddPosOpen(true)}
-            className="inline-flex items-center space-x-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl shadow-xs cursor-pointer"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Add Position</span>
-          </button>
+          {canManageHiring && (
+            <>
+              <button
+                onClick={() => {
+                  setActiveRefId(null);
+                  setHireModalOpen(true);
+                }}
+                className="inline-flex items-center space-x-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow-xs cursor-pointer"
+              >
+                <UserCheck className="w-4 h-4" />
+                <span>Hire &amp; Add to Team</span>
+              </button>
+              <button
+                onClick={() => setAddPosOpen(true)}
+                className="inline-flex items-center space-x-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl shadow-xs cursor-pointer"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Add Position</span>
+              </button>
+            </>
+          )}
         </div>
       </div>
 
@@ -241,9 +346,13 @@ export const FrHirePage: React.FC = () => {
 
         <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs flex items-center justify-between">
           <div>
-            <p className="text-xs font-semibold text-slate-500">Total Internal Hires</p>
-            <p className="text-2xl font-bold text-emerald-600 mt-1 font-mono">{hiredList.length}</p>
-            <p className="text-[11px] text-emerald-600 font-semibold mt-0.5">Synced with Employee Directory</p>
+            <p className="text-xs font-semibold text-slate-500">
+              {canManageHiring ? 'Friend Referrals' : 'My Referrals Sent'}
+            </p>
+            <p className="text-2xl font-bold text-emerald-600 mt-1 font-mono">{visibleReferrals.length}</p>
+            <p className="text-[11px] text-emerald-600 font-semibold mt-0.5">
+              {canManageHiring ? 'Submitted across team' : 'Friends & contacts referred'}
+            </p>
           </div>
           <div className="w-10 h-10 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
             <UserCheck className="w-5 h-5" />
@@ -284,7 +393,7 @@ export const FrHirePage: React.FC = () => {
                 <select
                   value={selectedDept}
                   onChange={(e) => setSelectedDept(e.target.value)}
-                  className="text-xs bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5 text-slate-700 font-medium"
+                  className="w-full sm:w-auto max-w-full text-xs bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5 text-slate-700 font-medium"
                 >
                   <option value="All departments">All departments</option>
                   {FR_DEPARTMENTS.map((d) => (
@@ -309,7 +418,7 @@ export const FrHirePage: React.FC = () => {
                   {filteredPositions.length === 0 ? (
                     <tr>
                       <td colSpan={5} className="px-4 py-8 text-center text-slate-400">
-                        No open positions yet. Click &quot;Add Position&quot; above to post a role.
+                        No open positions found matching your filter.
                       </td>
                     </tr>
                   ) : (
@@ -329,31 +438,46 @@ export const FrHirePage: React.FC = () => {
                             {pos.status}
                           </span>
                         </td>
-                        <td className="px-4 py-3 text-right space-x-2">
-                          <button
-                            onClick={() => {
-                              setHirePosId(pos.id);
-                              setCandRole(pos.title);
-                              setCandDept(pos.department);
-                              setHireModalOpen(true);
-                            }}
-                            className="px-2.5 py-1 bg-blue-50 text-blue-700 hover:bg-blue-100 font-bold rounded-lg cursor-pointer"
-                          >
-                            Hire
-                          </button>
-                          <button
-                            onClick={() => handleTogglePositionStatus(pos.id)}
-                            className="px-2.5 py-1 bg-slate-100 text-slate-700 hover:bg-slate-200 font-semibold rounded-lg cursor-pointer"
-                          >
-                            {pos.status === 'Open' ? 'Mark Filled' : 'Reopen'}
-                          </button>
-                          <button
-                            onClick={() => handleDeletePosition(pos.id)}
-                            className="p-1 text-slate-400 hover:text-rose-600"
-                            title="Delete position"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
+                        <td className="px-4 py-3 text-right">
+                          <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
+                            {pos.status === 'Open' && (
+                              <button
+                                onClick={() => handleOpenReferModal(pos)}
+                                className="px-2.5 py-1 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 font-bold rounded-lg cursor-pointer"
+                              >
+                                Refer
+                              </button>
+                            )}
+                            {canManageHiring && (
+                              <>
+                                <button
+                                  onClick={() => {
+                                    setActiveRefId(null);
+                                    setHirePosId(pos.id);
+                                    setCandRole(pos.title);
+                                    setCandDept(pos.department);
+                                    setHireModalOpen(true);
+                                  }}
+                                  className="px-2.5 py-1 bg-blue-50 text-blue-700 hover:bg-blue-100 font-bold rounded-lg cursor-pointer"
+                                >
+                                  Hire
+                                </button>
+                                <button
+                                  onClick={() => handleTogglePositionStatus(pos.id)}
+                                  className="px-2.5 py-1 bg-slate-100 text-slate-700 hover:bg-slate-200 font-semibold rounded-lg cursor-pointer"
+                                >
+                                  {pos.status === 'Open' ? 'Mark Filled' : 'Reopen'}
+                                </button>
+                                <button
+                                  onClick={() => handleDeletePosition(pos.id)}
+                                  className="p-1 text-slate-400 hover:text-rose-600"
+                                  title="Delete position"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              </>
+                            )}
+                          </div>
                         </td>
                       </tr>
                     ))
@@ -363,101 +487,302 @@ export const FrHirePage: React.FC = () => {
             </div>
           </div>
 
-          {/* Hired Staff Table */}
+          {/* Friend & Team Referrals Table */}
           <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
-            <div className="p-4 border-b border-slate-100">
-              <h2 className="text-base font-bold text-slate-800">Finding Roots Hired Team</h2>
-              <p className="text-[11px] text-slate-500 mt-0.5">Live internal joiners synced with Employee Directory.</p>
+            <div className="p-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-base font-bold text-slate-800">
+                  {canManageHiring ? 'Friend & Employee Referrals' : 'My Friend Referrals'}
+                </h2>
+                <p className="text-[11px] text-slate-500 mt-0.5">
+                  {canManageHiring
+                    ? 'Candidates referred by Finding Roots employees and managers.'
+                    : 'Track friends or contacts you referred for Finding Roots openings.'}
+                </p>
+              </div>
+              <span className="text-xs font-mono font-bold text-slate-500">{visibleReferrals.length} Total</span>
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead className="bg-slate-50 border-b border-slate-200 text-[10px] font-bold text-slate-500 uppercase">
                   <tr>
-                    <th className="px-4 py-3">Employee</th>
-                    <th className="px-4 py-3">Role &amp; Department</th>
-                    <th className="px-4 py-3">Joining Date</th>
-                    <th className="px-4 py-3 text-right">Details</th>
+                    <th className="px-4 py-3">Candidate</th>
+                    <th className="px-4 py-3">Opening</th>
+                    <th className="px-4 py-3">Referred By</th>
+                    <th className="px-4 py-3">Status</th>
+                    {canManageHiring && <th className="px-4 py-3 text-right">Action</th>}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {hiredList.map((h) => (
-                    <tr
-                      key={h.id}
-                      onClick={() => setSelectedHired(h)}
-                      className={`cursor-pointer transition-colors ${
-                        selectedHired?.id === h.id ? 'bg-blue-50/50' : 'hover:bg-slate-50/60'
-                      }`}
-                    >
-                      <td className="px-4 py-3">
-                        <p className="font-bold text-slate-900">{h.name}</p>
-                        <p className="text-[11px] text-slate-500 font-mono">{h.employeeId}</p>
-                      </td>
-                      <td className="px-4 py-3">
-                        <p className="font-semibold text-slate-800">{h.position}</p>
-                        <p className="text-[11px] text-slate-500">{h.department}</p>
-                      </td>
-                      <td className="px-4 py-3 text-slate-600">{formatDisplayDate(h.joiningDate, dateFmt)}</td>
-                      <td className="px-4 py-3 text-right">
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setSelectedHired(h);
-                          }}
-                          className="px-2.5 py-1 bg-blue-50 text-blue-700 font-bold rounded-lg"
-                        >
-                          View Offer
-                        </button>
+                  {visibleReferrals.length === 0 ? (
+                    <tr>
+                      <td colSpan={canManageHiring ? 5 : 4} className="px-4 py-8 text-center text-slate-400">
+                        No referrals yet. Click &quot;Refer Friend&quot; to refer someone you know.
                       </td>
                     </tr>
-                  ))}
+                  ) : (
+                    visibleReferrals.map((ref) => (
+                      <tr key={ref.id} className="hover:bg-slate-50/60">
+                        <td className="px-4 py-3">
+                          <p className="font-bold text-slate-900">{ref.candidateName}</p>
+                          <p className="text-[11px] text-slate-500">{ref.candidatePhone} &bull; {ref.candidateEmail}</p>
+                        </td>
+                        <td className="px-4 py-3">
+                          <p className="font-semibold text-slate-800">{ref.positionTitle}</p>
+                          <p className="text-[11px] text-slate-500">{ref.department}</p>
+                        </td>
+                        <td className="px-4 py-3 text-slate-600">
+                          <p className="font-semibold text-slate-800">{ref.referredByName}</p>
+                          <p className="text-[10px] text-slate-400 font-mono">{ref.referredByEmployeeId}</p>
+                        </td>
+                        <td className="px-4 py-3">
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                              ref.status === 'Hired'
+                                ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                : ref.status === 'In Review'
+                                ? 'bg-blue-50 text-blue-700 border border-blue-200'
+                                : 'bg-amber-50 text-amber-700 border border-amber-200'
+                            }`}
+                          >
+                            {ref.status}
+                          </span>
+                        </td>
+                        {canManageHiring && (
+                          <td className="px-4 py-3 text-right">
+                            <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
+                              {ref.status === 'Submitted' && (
+                                <button
+                                  onClick={() => handleUpdateReferralStatus(ref.id, 'In Review')}
+                                  className="px-2 py-1 bg-blue-50 text-blue-700 hover:bg-blue-100 font-semibold rounded cursor-pointer"
+                                >
+                                  Review
+                                </button>
+                              )}
+                              {ref.status !== 'Hired' && (
+                                <button
+                                  onClick={() => {
+                                    setActiveRefId(ref.id);
+                                    setHirePosId(ref.positionId || '');
+                                    setCandName(ref.candidateName);
+                                    setCandEmail(ref.candidateEmail);
+                                    setCandPhone(ref.candidatePhone);
+                                    setCandRole(ref.positionTitle);
+                                    setCandDept(ref.department);
+                                    setHireModalOpen(true);
+                                  }}
+                                  className="px-2 py-1 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 font-bold rounded cursor-pointer"
+                                >
+                                  Hire
+                                </button>
+                              )}
+                            </div>
+                          </td>
+                        )}
+                      </tr>
+                    ))
+                  )}
                 </tbody>
               </table>
             </div>
           </div>
+
+          {/* Hired Staff Table (Management View Only) */}
+          {canManageHiring && (
+            <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
+              <div className="p-4 border-b border-slate-100">
+                <h2 className="text-base font-bold text-slate-800">Finding Roots Hired Team</h2>
+                <p className="text-[11px] text-slate-500 mt-0.5">Live internal joiners synced with Employee Directory.</p>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-slate-50 border-b border-slate-200 text-[10px] font-bold text-slate-500 uppercase">
+                    <tr>
+                      <th className="px-4 py-3">Employee</th>
+                      <th className="px-4 py-3">Role &amp; Department</th>
+                      <th className="px-4 py-3">Joining Date</th>
+                      <th className="px-4 py-3 text-right">Details</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {hiredList.map((h) => (
+                      <tr
+                        key={h.id}
+                        onClick={() => setSelectedHired(h)}
+                        className={`cursor-pointer transition-colors ${
+                          selectedHired?.id === h.id ? 'bg-blue-50/50' : 'hover:bg-slate-50/60'
+                        }`}
+                      >
+                        <td className="px-4 py-3">
+                          <p className="font-bold text-slate-900">{h.name}</p>
+                          <p className="text-[11px] text-slate-500 font-mono">{h.employeeId}</p>
+                        </td>
+                        <td className="px-4 py-3">
+                          <p className="font-semibold text-slate-800">{h.position}</p>
+                          <p className="text-[11px] text-slate-500">{h.department}</p>
+                        </td>
+                        <td className="px-4 py-3 text-slate-600">{formatDisplayDate(h.joiningDate, dateFmt)}</td>
+                        <td className="px-4 py-3 text-right">
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setSelectedHired(h);
+                            }}
+                            className="px-2.5 py-1 bg-blue-50 text-blue-700 font-bold rounded-lg"
+                          >
+                            View Offer
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
         </div>
 
-        {/* Right Side: Selected Hire Details */}
+        {/* Right Side: Referral Guide (Employee) or Selected Hire Offer Details (Leadership) */}
         <div className="lg:col-span-4 bg-white rounded-xl border border-slate-200 shadow-xs p-5 space-y-4">
-          <h3 className="text-sm font-bold text-slate-900 border-b border-slate-100 pb-2">
-            Selected Staff Offer Details
-          </h3>
-          {selectedHired ? (
+          {canManageHiring ? (
+            <>
+              <h3 className="text-sm font-bold text-slate-900 border-b border-slate-100 pb-2">
+                Selected Staff Offer Details
+              </h3>
+              {selectedHired ? (
+                <div className="space-y-3 text-xs">
+                  <div>
+                    <p className="text-base font-bold text-slate-900">{selectedHired.name}</p>
+                    <p className="text-slate-500 font-mono">{selectedHired.employeeId} &bull; {selectedHired.position}</p>
+                  </div>
+                  <div className="space-y-2 bg-slate-50 p-3 rounded-lg border border-slate-200">
+                    <div className="flex justify-between">
+                      <span className="text-slate-500">Department:</span>
+                      <span className="font-semibold text-slate-800 text-right">{selectedHired.department}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-slate-500">Joining Date:</span>
+                      <span className="font-semibold text-slate-800">{formatDisplayDate(selectedHired.joiningDate, dateFmt)}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-slate-500">Annual Package:</span>
+                      <span className="font-bold text-emerald-700 font-mono">{selectedHired.annualSalary}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-slate-500">Email:</span>
+                      <span className="font-mono text-slate-800">{selectedHired.email}</span>
+                    </div>
+                  </div>
+                  <button
+                    onClick={() => setOfferLetterOpen(true)}
+                    className="w-full py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-lg text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <FileText className="w-3.5 h-3.5" />
+                    <span>View Offer Letter</span>
+                  </button>
+                </div>
+              ) : (
+                <p className="text-xs text-slate-400">Select a hired employee to view offer details.</p>
+              )}
+            </>
+          ) : (
             <div className="space-y-3 text-xs">
-              <div>
-                <p className="text-base font-bold text-slate-900">{selectedHired.name}</p>
-                <p className="text-slate-500 font-mono">{selectedHired.employeeId} &bull; {selectedHired.position}</p>
-              </div>
-              <div className="space-y-2 bg-slate-50 p-3 rounded-lg border border-slate-200">
-                <div className="flex justify-between">
-                  <span className="text-slate-500">Department:</span>
-                  <span className="font-semibold text-slate-800 text-right">{selectedHired.department}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-500">Joining Date:</span>
-                  <span className="font-semibold text-slate-800">{formatDisplayDate(selectedHired.joiningDate, dateFmt)}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-500">Annual Package:</span>
-                  <span className="font-bold text-emerald-700 font-mono">{selectedHired.annualSalary}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-500">Email:</span>
-                  <span className="font-mono text-slate-800">{selectedHired.email}</span>
-                </div>
+              <h3 className="text-sm font-bold text-slate-900 border-b border-slate-100 pb-2">
+                Refer Friends to Finding Roots
+              </h3>
+              <p className="text-slate-600 leading-relaxed">
+                Know a talented developer, support engineer, or specialist? Submit their details for any open role and HR &amp; Managers will review them right away.
+              </p>
+              <div className="p-3 rounded-lg bg-indigo-50/70 border border-indigo-200/70 space-y-1">
+                <p className="font-bold text-indigo-900">Your Referral Count: {visibleReferrals.length}</p>
+                <p className="text-[11px] text-indigo-700">
+                  Signed in as {callerName} ({callerEmpId})
+                </p>
               </div>
               <button
-                onClick={() => setOfferLetterOpen(true)}
-                className="w-full py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-lg text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+                type="button"
+                onClick={() => handleOpenReferModal()}
+                className="w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-lg text-xs flex items-center justify-center gap-1.5 cursor-pointer"
               >
-                <FileText className="w-3.5 h-3.5" />
-                <span>View Offer Letter</span>
+                <Send className="w-3.5 h-3.5" />
+                <span>Refer Someone Now</span>
               </button>
             </div>
-          ) : (
-            <p className="text-xs text-slate-400">Select a hired employee to view offer details.</p>
           )}
         </div>
       </div>
+
+      {/* Refer a Friend Modal */}
+      <Modal isOpen={referOpen} onClose={() => setReferOpen(false)} title="Refer a Friend or Contact">
+        <form onSubmit={handleSubmitReferral} className="space-y-3 text-xs">
+          <div>
+            <label className="block font-bold text-slate-700 mb-1">Open Role *</label>
+            <select
+              value={refPosId}
+              onChange={(e) => setRefPosId(e.target.value)}
+              className="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white"
+            >
+              {positions.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.title} ({p.department})
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="block font-bold text-slate-700 mb-1">Friend / Candidate Full Name *</label>
+            <input
+              type="text"
+              required
+              value={refName}
+              onChange={(e) => setRefName(e.target.value)}
+              placeholder="e.g. Suresh Verma"
+              className="w-full px-3 py-2 border border-slate-300 rounded-lg"
+            />
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block font-bold text-slate-700 mb-1">Phone Number *</label>
+              <input
+                type="text"
+                required
+                value={refPhone}
+                onChange={(e) => setRefPhone(e.target.value)}
+                placeholder="+91 98765 00000"
+                className="w-full px-3 py-2 border border-slate-300 rounded-lg"
+              />
+            </div>
+            <div>
+              <label className="block font-bold text-slate-700 mb-1">Email Address</label>
+              <input
+                type="email"
+                value={refEmail}
+                onChange={(e) => setRefEmail(e.target.value)}
+                placeholder="friend@email.com"
+                className="w-full px-3 py-2 border border-slate-300 rounded-lg"
+              />
+            </div>
+          </div>
+          <div>
+            <label className="block font-bold text-slate-700 mb-1">Why do you recommend them?</label>
+            <textarea
+              rows={2}
+              value={refNotes}
+              onChange={(e) => setRefNotes(e.target.value)}
+              placeholder="Mention their skills, experience, or how you know them..."
+              className="w-full px-3 py-2 border border-slate-300 rounded-lg"
+            />
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <button type="button" onClick={() => setReferOpen(false)} className="px-4 py-2 border border-slate-200 rounded-lg font-semibold">
+              Cancel
+            </button>
+            <button type="submit" className="px-4 py-2 bg-indigo-600 text-white font-bold rounded-lg">
+              Submit Referral
+            </button>
+          </div>
+        </form>
+      </Modal>
 
       {/* Add Position Modal */}
       <Modal isOpen={addPosOpen} onClose={() => setAddPosOpen(false)} title="Post Internal Job Opening">
@@ -533,7 +858,7 @@ export const FrHirePage: React.FC = () => {
               />
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block font-bold text-slate-700 mb-1">Job Role</label>
               <input
@@ -652,19 +977,52 @@ const FR_ONBOARD_TASKS = [
 
 export const FrOnboardPage: React.FC = () => {
   const dateFmt = useDateFormat();
+  const frUser = getStoredFrUser();
+  const callerRole = normalizeFrRole(frUser.roles);
+  const callerEmpId = frUser.employeeId || 'FR-002';
+  const isEmployeeSelfOnly = callerRole === 'FR_EMPLOYEE' || callerRole === 'FR_TECH_LOGIN';
+  const canEditOnboarding =
+    callerRole === 'FR_SUPER_ADMIN' ||
+    callerRole === 'FR_ADMIN' ||
+    callerRole === 'FR_HR' ||
+    callerRole === 'FR_MANAGER' ||
+    callerRole === 'FR_REPORTING_MANAGER';
+
   const [checklists, setChecklists] = useState<FrOnboardingItem[]>([]);
   const [search, setSearch] = useState('');
 
   const loadData = () => {
-    setChecklists(frEmployeeService.getOnboardingList());
+    const allList = frEmployeeService.getOnboardingList();
+    if (isEmployeeSelfOnly) {
+      setChecklists(
+        allList.filter((item) => item.employeeId.toUpperCase() === callerEmpId.toUpperCase())
+      );
+      return;
+    }
+
+    const allEmps = frEmployeeService.getEmployees();
+    const roleMap = new Map<string, FrCanonicalRole>();
+    allEmps.forEach((e) => roleMap.set(e.employeeId.toUpperCase(), inferFrRoleFromEmployee(e)));
+
+    const scoped = allList.filter((item) => {
+      if (item.employeeId.toUpperCase() === callerEmpId.toUpperCase()) return true;
+      const targetRole = roleMap.get(item.employeeId.toUpperCase()) || 'FR_EMPLOYEE';
+      return canMonitorFrEmployee(callerRole, callerEmpId, item.employeeId, targetRole);
+    });
+    setChecklists(scoped);
   };
 
   useEffect(() => {
     loadData();
-  }, []);
+  }, [callerEmpId, callerRole]);
 
   const handleToggleStep = (employeeId: string, key: typeof FR_ONBOARD_TASKS[number]['key']) => {
-    const updated = checklists.map((item) => {
+    if (!canEditOnboarding) {
+      toast.info('Onboarding steps are updated by HR or your Manager.');
+      return;
+    }
+    const allList = frEmployeeService.getOnboardingList();
+    const updatedAll = allList.map((item) => {
       if (item.employeeId !== employeeId) return item;
       const nextVal = !item[key];
       const nextItem: FrOnboardingItem = { ...item, [key]: nextVal };
@@ -680,12 +1038,13 @@ export const FrOnboardPage: React.FC = () => {
       nextItem.updatedAt = new Date().toISOString().split('T')[0];
       return nextItem;
     });
-    frEmployeeService.saveOnboardingList(updated);
-    setChecklists(updated);
+    frEmployeeService.saveOnboardingList(updatedAll);
+    loadData();
     toast.success('Onboarding progress updated.');
   };
 
   const filtered = checklists.filter((c) => {
+    if (isEmployeeSelfOnly) return true;
     if (!search.trim()) return true;
     const q = search.toLowerCase();
     return (
@@ -697,6 +1056,10 @@ export const FrOnboardPage: React.FC = () => {
 
   const completedCount = checklists.filter((c) => c.overallStatus === 'COMPLETED').length;
   const inProgressCount = checklists.filter((c) => c.overallStatus !== 'COMPLETED').length;
+  const selfChecklist = checklists[0];
+  const selfDoneSteps = selfChecklist
+    ? FR_ONBOARD_TASKS.filter((t) => selfChecklist[t.key]).length
+    : 0;
 
   return (
     <div className="space-y-6">
@@ -704,42 +1067,72 @@ export const FrOnboardPage: React.FC = () => {
         <div>
           <div className="flex items-center space-x-2 text-xs font-semibold text-slate-500 uppercase tracking-wider">
             <UserCheck className="w-4 h-4 text-blue-600" />
-            <span>Finding Roots Staff Management</span>
+            <span>{isEmployeeSelfOnly ? 'Employee Self-Service' : 'Finding Roots Staff Management'}</span>
           </div>
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight mt-1">Onboard (Internal Team)</h1>
+          <h1 className="text-2xl font-bold text-slate-900 tracking-tight mt-1">
+            {isEmployeeSelfOnly ? 'My Onboarding Status' : 'Onboard (Internal Team)'}
+          </h1>
           <p className="text-xs text-slate-500 mt-0.5">
-            Track laptop setup, documents, and joining steps for every Finding Roots staff member.
+            {isEmployeeSelfOnly
+              ? 'View your personal joining steps, workstation setup, and submitted onboarding details.'
+              : 'Track laptop setup, documents, and joining steps for Finding Roots staff in your scope.'}
           </p>
         </div>
-        <div className="relative w-full sm:w-64">
-          <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search staff by name or ID..."
-            className="w-full pl-8 pr-3 py-2 text-xs bg-white border border-slate-200 rounded-xl"
-          />
-        </div>
+        {!isEmployeeSelfOnly && (
+          <div className="relative w-full sm:w-64">
+            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search staff by name or ID..."
+              className="w-full pl-8 pr-3 py-2 text-xs bg-white border border-slate-200 rounded-xl"
+            />
+          </div>
+        )}
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
-          <p className="text-xs font-semibold text-slate-500">Total Internal Staff</p>
-          <p className="text-2xl font-bold text-slate-900 mt-1 font-mono">{checklists.length}</p>
-          <p className="text-[11px] text-slate-400 mt-0.5">Synced with Employee Directory</p>
+      {isEmployeeSelfOnly ? (
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
+            <p className="text-xs font-semibold text-slate-500">Your Completion</p>
+            <p className="text-2xl font-bold text-slate-900 mt-1 font-mono">
+              {selfChecklist?.progressPercent ?? 0}%
+            </p>
+            <p className="text-[11px] text-slate-400 mt-0.5">Personal onboarding checklist</p>
+          </div>
+          <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
+            <p className="text-xs font-semibold text-slate-500">Steps Completed</p>
+            <p className="text-2xl font-bold text-emerald-600 mt-1 font-mono">{selfDoneSteps}</p>
+            <p className="text-[11px] text-slate-400 mt-0.5">Out of {FR_ONBOARD_TASKS.length} joining items</p>
+          </div>
+          <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
+            <p className="text-xs font-semibold text-slate-500">Remaining Steps</p>
+            <p className="text-2xl font-bold text-amber-600 mt-1 font-mono">
+              {FR_ONBOARD_TASKS.length - selfDoneSteps}
+            </p>
+            <p className="text-[11px] text-slate-400 mt-0.5">Managed by HR Team</p>
+          </div>
         </div>
-        <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
-          <p className="text-xs font-semibold text-slate-500">Onboarding Done</p>
-          <p className="text-2xl font-bold text-emerald-600 mt-1 font-mono">{completedCount}</p>
-          <p className="text-[11px] text-slate-400 mt-0.5">All 6 steps completed</p>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
+            <p className="text-xs font-semibold text-slate-500">Staff in Scope</p>
+            <p className="text-2xl font-bold text-slate-900 mt-1 font-mono">{checklists.length}</p>
+            <p className="text-[11px] text-slate-400 mt-0.5">Synced with Employee Directory</p>
+          </div>
+          <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
+            <p className="text-xs font-semibold text-slate-500">Onboarding Done</p>
+            <p className="text-2xl font-bold text-emerald-600 mt-1 font-mono">{completedCount}</p>
+            <p className="text-[11px] text-slate-400 mt-0.5">All 6 steps completed</p>
+          </div>
+          <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
+            <p className="text-xs font-semibold text-slate-500">In Progress</p>
+            <p className="text-2xl font-bold text-amber-600 mt-1 font-mono">{inProgressCount}</p>
+            <p className="text-[11px] text-slate-400 mt-0.5">Pending checklist items</p>
+          </div>
         </div>
-        <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
-          <p className="text-xs font-semibold text-slate-500">In Progress</p>
-          <p className="text-2xl font-bold text-amber-600 mt-1 font-mono">{inProgressCount}</p>
-          <p className="text-[11px] text-slate-400 mt-0.5">Pending checklist items</p>
-        </div>
-      </div>
+      )}
 
       <div className="space-y-4">
         {filtered.map((item) => (
@@ -817,6 +1210,11 @@ export const FrOnboardPage: React.FC = () => {
 // 3. FINDING ROOTS PAYROLL PAGE
 // ============================================================================
 export const FrPayrollPage: React.FC = () => {
+  const frUser = getStoredFrUser();
+  const callerRole = normalizeFrRole(frUser.roles);
+  const callerEmpId = frUser.employeeId || 'FR-ADM-01';
+  const canManagePayroll =
+    callerRole === 'FR_SUPER_ADMIN' || callerRole === 'FR_ADMIN' || callerRole === 'FR_HR' || callerRole === 'FR_MANAGER';
   const [records, setRecords] = useState<FrPayrollRecord[]>([]);
   const [employees, setEmployees] = useState<FrEmployee[]>([]);
   const [search, setSearch] = useState('');
@@ -837,7 +1235,12 @@ export const FrPayrollPage: React.FC = () => {
     if (empList.length > 0 && !empId) {
       setEmpId(empList[0].employeeId);
     }
-    setRecords(frEmployeeService.getPayrollRecords());
+    const allSlips = frEmployeeService.getPayrollRecords();
+    setRecords(
+      canManagePayroll
+        ? allSlips
+        : allSlips.filter((r) => r.employeeId.toUpperCase() === callerEmpId.toUpperCase())
+    );
   };
 
   useEffect(() => {
@@ -933,22 +1336,24 @@ export const FrPayrollPage: React.FC = () => {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            onClick={handleGenerateMonthly}
-            className="inline-flex items-center space-x-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow-xs cursor-pointer"
-          >
-            <RefreshCw className="w-3.5 h-3.5" />
-            <span>Generate Monthly Payroll</span>
-          </button>
-          <button
-            onClick={() => setAddOpen(true)}
-            className="inline-flex items-center space-x-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl shadow-xs cursor-pointer"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Add Salary Entry</span>
-          </button>
-        </div>
+        {canManagePayroll && (
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              onClick={handleGenerateMonthly}
+              className="inline-flex items-center space-x-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow-xs cursor-pointer"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              <span>Generate Monthly Payroll</span>
+            </button>
+            <button
+              onClick={() => setAddOpen(true)}
+              className="inline-flex items-center space-x-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl shadow-xs cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Add Salary Entry</span>
+            </button>
+          </div>
+        )}
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -1053,7 +1458,7 @@ export const FrPayrollPage: React.FC = () => {
                       >
                         View Payslip
                       </button>
-                      {rec.paymentStatus !== 'PAID' && (
+                      {canManagePayroll && rec.paymentStatus !== 'PAID' && (
                         <button
                           onClick={() => handleMarkPaid(rec)}
                           className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-lg cursor-pointer"
@@ -1369,7 +1774,7 @@ export const FrEmployeeRelationsPage: React.FC = () => {
               ))}
             </select>
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block font-bold text-slate-700 mb-1">Category</label>
               <select value={category} onChange={(e) => setCategory(e.target.value)} className="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white">
@@ -1432,6 +1837,10 @@ export const FrEmployeeRelationsPage: React.FC = () => {
 // ============================================================================
 export const FrHrPoliciesPage: React.FC = () => {
   const dateFmt = useDateFormat();
+  const frUser = getStoredFrUser();
+  const callerRole = normalizeFrRole(frUser.roles);
+  const canManagePolicies =
+    callerRole === 'FR_SUPER_ADMIN' || callerRole === 'FR_ADMIN' || callerRole === 'FR_HR' || callerRole === 'FR_MANAGER';
   const [policies, setPolicies] = useState<FrHrPolicy[]>([]);
   const [staffCount, setStaffCount] = useState(0);
   const [addOpen, setAddOpen] = useState(false);
@@ -1505,13 +1914,15 @@ export const FrHrPoliciesPage: React.FC = () => {
           </p>
         </div>
 
-        <button
-          onClick={() => setAddOpen(true)}
-          className="inline-flex items-center space-x-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl shadow-xs cursor-pointer self-start sm:self-center"
-        >
-          <Plus className="w-4 h-4" />
-          <span>Add Company Policy</span>
-        </button>
+        {canManagePolicies && (
+          <button
+            onClick={() => setAddOpen(true)}
+            className="inline-flex items-center space-x-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl shadow-xs cursor-pointer self-start sm:self-center"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Add Company Policy</span>
+          </button>
+        )}
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -1555,9 +1966,9 @@ export const FrHrPoliciesPage: React.FC = () => {
               <p className="text-xs text-slate-600 mt-1 leading-relaxed">{p.summary}</p>
             </div>
 
-            <div className="flex items-center justify-between pt-3 border-t border-slate-100 text-[11px] text-slate-500">
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-100 text-[11px] text-slate-500">
               <span>Effective: {formatDisplayDate(p.effectiveDate, dateFmt)}</span>
-              <div className="space-x-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <button
                   onClick={() => setViewPolicy(p)}
                   className="inline-flex items-center space-x-1 px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-lg cursor-pointer"
@@ -1565,12 +1976,14 @@ export const FrHrPoliciesPage: React.FC = () => {
                   <FileText className="w-3 h-3" />
                   <span>Read</span>
                 </button>
-                <button
-                  onClick={() => handleToggleCompliance(p)}
-                  className="px-2.5 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-semibold rounded-lg cursor-pointer"
-                >
-                  Toggle Status
-                </button>
+                {canManagePolicies && (
+                  <button
+                    onClick={() => handleToggleCompliance(p)}
+                    className="px-2.5 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-semibold rounded-lg cursor-pointer"
+                  >
+                    Toggle Status
+                  </button>
+                )}
               </div>
             </div>
           </div>
@@ -1583,7 +1996,7 @@ export const FrHrPoliciesPage: React.FC = () => {
             <label className="block font-bold text-slate-700 mb-1">Policy Title *</label>
             <input type="text" required value={title} onChange={(e) => setTitle(e.target.value)} className="w-full px-3 py-2 border border-slate-300 rounded-lg" />
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block font-bold text-slate-700 mb-1">Category</label>
               <select value={category} onChange={(e) => setCategory(e.target.value)} className="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white">

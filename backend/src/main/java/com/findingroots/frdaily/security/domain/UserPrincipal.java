@@ -52,7 +52,7 @@ public class UserPrincipal implements UserDetails {
     }
 
     public boolean isEmployeeOnly() {
-        return roles != null && roles.size() == 1 && roles.contains(Role.CLIENT_EMPLOYEE);
+        return roles != null && roles.size() == 1 && (roles.contains(Role.CLIENT_EMPLOYEE) || roles.contains(Role.FR_EMPLOYEE));
     }
 
     public boolean hasRole(Role role) {

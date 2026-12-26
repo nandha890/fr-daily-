@@ -19,7 +19,6 @@ import {
   Briefcase,
   CalendarCheck,
   Wallet,
-  MessageSquareWarning,
   TrendingUp,
   GraduationCap,
   FileText,
@@ -888,14 +887,6 @@ export const ClientDashboardPage: React.FC = () => {
               },
               {
                 num: '5',
-                title: 'Employee Relations',
-                desc: 'Handle employee issues, complaints, and team conflicts',
-                to: '/portal/client/relations',
-                icon: MessageSquareWarning,
-                badge: 'bg-amber-50 text-amber-600',
-              },
-              {
-                num: '6',
                 title: 'Performance Management',
                 desc: 'Review scores, annual appraisals, and promotions',
                 to: '/portal/client/performance',
@@ -903,7 +894,7 @@ export const ClientDashboardPage: React.FC = () => {
                 badge: 'bg-purple-50 text-purple-600',
               },
               {
-                num: '7',
+                num: '6',
                 title: 'Training & Development',
                 desc: 'Organize staff learning courses, guides, and skills',
                 to: '/portal/client/train',
@@ -911,7 +902,7 @@ export const ClientDashboardPage: React.FC = () => {
                 badge: 'bg-sky-50 text-sky-600',
               },
               {
-                num: '8',
+                num: '7',
                 title: 'HR Policies & Compliance',
                 desc: 'Keep company rules and labour law documents up to date',
                 to: '/portal/client/policies',
@@ -919,7 +910,7 @@ export const ClientDashboardPage: React.FC = () => {
                 badge: 'bg-slate-100 text-slate-700',
               },
               {
-                num: '9',
+                num: '8',
                 title: 'Exit Management',
                 desc: 'Handle resignations, notice periods, and final settlement',
                 to: '/portal/client/exit',
@@ -1050,7 +1041,7 @@ export const ClientDashboardPage: React.FC = () => {
                 Live oversight of Manager attendance, GPS location, tasks progress, and Reporting Manager leave audits.
               </p>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <Link
                 to="/portal/client/performance"
                 className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold"

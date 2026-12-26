@@ -52,13 +52,23 @@ export async function ensurePlatformSession(forceRefresh = false): Promise<strin
   const token = localStorage.getItem('frdaily_token');
   const userJson = localStorage.getItem('frdaily_user');
   let hasPlatformRole = false;
+  let isGovernanceUser = false;
   if (userJson) {
     try {
       const u = JSON.parse(userJson);
-      hasPlatformRole = Array.isArray(u.roles) && u.roles.some((r: string) => r.startsWith('FR_'));
+      const roles: string[] = Array.isArray(u.roles) ? u.roles : [];
+      hasPlatformRole = roles.some((r: string) => r.startsWith('FR_'));
+      isGovernanceUser = roles.some((r: string) =>
+        ['FR_SUPER_ADMIN', 'FR_ADMIN', 'FR_TECH_LOGIN', 'ROLE_FR_SUPER_ADMIN', 'ROLE_FR_ADMIN', 'ROLE_FR_TECH_LOGIN'].includes(r)
+      );
     } catch {
       hasPlatformRole = false;
     }
+  }
+
+  // Never swap out an already-authenticated FR_MANAGER / FR_HR / FR_REPORTING_MANAGER / FR_EMPLOYEE session
+  if (isJwtActive(token) && hasPlatformRole && (!forceRefresh || !isGovernanceUser)) {
+    return token as string;
   }
 
   if (!forceRefresh && isJwtActive(token) && hasPlatformRole && localStorage.getItem('frdaily_tenant') === 'PLATFORM') {
@@ -94,7 +104,19 @@ apiClient.interceptors.response.use(
     const status = error.response?.status;
     const originalConfig = error.config as (AxiosRequestConfig & { _platformRetry?: boolean }) | undefined;
 
+    let callerIsGovernance = false;
+    try {
+      const u = JSON.parse(localStorage.getItem('frdaily_user') || '{}');
+      const roles: string[] = Array.isArray(u.roles) ? u.roles : [];
+      callerIsGovernance = roles.some((r: string) =>
+        ['FR_SUPER_ADMIN', 'FR_ADMIN', 'FR_TECH_LOGIN', 'ROLE_FR_SUPER_ADMIN', 'ROLE_FR_ADMIN', 'ROLE_FR_TECH_LOGIN'].includes(r)
+      );
+    } catch {
+      callerIsGovernance = false;
+    }
+
     if (
+      callerIsGovernance &&
       (status === 401 || status === 403) &&
       window.location.pathname.startsWith('/portal/finding-roots') &&
       originalConfig?.url?.startsWith('/platform/') &&
@@ -198,8 +220,21 @@ export interface PlatformMonitoringStats {
   activeClients: number;
   suspendedClients: number;
   totalUsersAcrossPlatform: number;
+  platformStaffCount?: number;
+  clientUsersCount?: number;
   estimatedMrr: number;
   systemHealthStatus: string;
+  mongoConnected?: boolean;
+  databaseLatencyMs?: number;
+  activeTenantDatabases?: number;
+  totalMongoDocuments?: number;
+  uptimeSeconds?: number;
+  heapUsedMb?: number;
+  heapMaxMb?: number;
+  availableProcessors?: number;
+  javaVersion?: string;
+  recentAuditCount?: number;
+  recentFailedAuditCount?: number;
   timestamp: string;
 }
 
@@ -208,6 +243,7 @@ export interface DatabaseStorageStats {
   tenantSlug: string;
   collectionCount: number;
   totalDocuments: number;
+  dataSizeKb?: number;
   status: string;
 }
 

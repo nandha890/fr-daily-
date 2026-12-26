@@ -36,7 +36,7 @@ public class TrainingController {
     }
 
     @PostMapping("/courses")
-    @PreAuthorize("hasAnyRole('CLIENT_SUPER_ADMIN', 'CLIENT_ADMIN', 'CLIENT_HR', 'CLIENT_RM1', 'CLIENT_RM2', 'FR_SUPER_ADMIN')")
+    @PreAuthorize("hasAnyRole('CLIENT_SUPER_ADMIN', 'CLIENT_ADMIN', 'CLIENT_HR', 'CLIENT_RM1', 'CLIENT_RM2', 'FR_SUPER_ADMIN', 'FR_ADMIN')")
     @Operation(summary = "Create Training Course")
     public ResponseEntity<ApiResponse<TrainingCourse>> createCourse(@Valid @RequestBody SaveCourseRequest request) {
         TrainingCourse created = trainingService.createCourse(request);
@@ -44,7 +44,7 @@ public class TrainingController {
     }
 
     @PutMapping("/courses/{id}")
-    @PreAuthorize("hasAnyRole('CLIENT_SUPER_ADMIN', 'CLIENT_ADMIN', 'CLIENT_HR', 'CLIENT_RM1', 'CLIENT_RM2', 'FR_SUPER_ADMIN')")
+    @PreAuthorize("hasAnyRole('CLIENT_SUPER_ADMIN', 'CLIENT_ADMIN', 'CLIENT_HR', 'CLIENT_RM1', 'CLIENT_RM2', 'FR_SUPER_ADMIN', 'FR_ADMIN')")
     @Operation(summary = "Update Training Course")
     public ResponseEntity<ApiResponse<TrainingCourse>> updateCourse(
             @PathVariable String id,
@@ -65,7 +65,7 @@ public class TrainingController {
     }
 
     @PatchMapping("/courses/{id}/enroll")
-    @PreAuthorize("hasAnyRole('CLIENT_SUPER_ADMIN', 'CLIENT_ADMIN', 'CLIENT_HR', 'CLIENT_RM1', 'CLIENT_RM2', 'FR_SUPER_ADMIN')")
+    @PreAuthorize("hasAnyRole('CLIENT_SUPER_ADMIN', 'CLIENT_ADMIN', 'CLIENT_HR', 'CLIENT_RM1', 'CLIENT_RM2', 'FR_SUPER_ADMIN', 'FR_ADMIN')")
     @Operation(summary = "Increment Course Learners")
     public ResponseEntity<ApiResponse<TrainingCourse>> incrementEnrolled(@PathVariable String id) {
         TrainingCourse updated = trainingService.incrementEnrolled(id);
@@ -73,7 +73,7 @@ public class TrainingController {
     }
 
     @DeleteMapping("/courses/{id}")
-    @PreAuthorize("hasAnyRole('CLIENT_SUPER_ADMIN', 'CLIENT_ADMIN', 'CLIENT_HR', 'CLIENT_RM2', 'FR_SUPER_ADMIN')")
+    @PreAuthorize("hasAnyRole('CLIENT_SUPER_ADMIN', 'CLIENT_ADMIN', 'CLIENT_HR', 'CLIENT_RM2', 'FR_SUPER_ADMIN', 'FR_ADMIN')")
     @Operation(summary = "Delete Training Course")
     public ResponseEntity<ApiResponse<Void>> deleteCourse(@PathVariable String id) {
         trainingService.deleteCourse(id);
@@ -81,7 +81,7 @@ public class TrainingController {
     }
 
     @PostMapping(value = "/attachments", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    @PreAuthorize("hasAnyRole('CLIENT_SUPER_ADMIN', 'CLIENT_ADMIN', 'CLIENT_HR', 'CLIENT_RM1', 'CLIENT_RM2', 'FR_SUPER_ADMIN')")
+    @PreAuthorize("hasAnyRole('CLIENT_SUPER_ADMIN', 'CLIENT_ADMIN', 'CLIENT_HR', 'CLIENT_RM1', 'CLIENT_RM2', 'FR_SUPER_ADMIN', 'FR_ADMIN')")
     @Operation(summary = "Upload Word or PDF Training Attachment")
     public ResponseEntity<ApiResponse<TrainingAttachment>> uploadAttachment(@RequestParam("file") MultipartFile file) {
         TrainingAttachment attachment = trainingService.uploadAttachment(file);

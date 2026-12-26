@@ -1,7 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Plus,
   Search,
+  Send,
   FileText,
   X,
   ChevronLeft,
@@ -39,16 +40,66 @@ interface HiredEmployee {
   annualSalary: string;
 }
 
+interface ReferralRecord {
+  id: string;
+  positionId?: string;
+  positionTitle: string;
+  department: string;
+  candidateName: string;
+  candidatePhone: string;
+  candidateEmail: string;
+  notes: string;
+  referredByEmployeeId: string;
+  referredByName: string;
+  status: 'Submitted' | 'In Review' | 'Hired';
+  createdAt: string;
+}
+
 const POSITIONS_STORAGE_KEY = 'frdaily_client_positions';
 const HIRED_STORAGE_KEY = 'frdaily_client_hired';
+const REFERRALS_STORAGE_KEY = 'frdaily_client_referrals';
+
+const DEFAULT_CLIENT_POSITIONS: PositionItem[] = [
+  { id: 'POS-1', title: 'Senior Dispatch Coordinator', department: 'Warehouse Operations', openings: 2, status: 'Open' },
+  { id: 'POS-2', title: 'Interstate Transport Fleet Driver', department: 'Fleet Operations', openings: 4, status: 'Open' },
+  { id: 'POS-3', title: 'Logistics Route & Inventory Associate', department: 'Logistics & Supply Chain', openings: 1, status: 'Open' },
+  { id: 'POS-4', title: 'Operations Shift Lead', department: 'Operations', openings: 1, status: 'Open' },
+];
 
 export const ClientHirePage: React.FC = () => {
   const dateFmt = useDateFormat();
-  // Open Positions Data (Zero mock data default; persistent in real-time)
+  const currentUser = useMemo(() => {
+    try {
+      const raw = localStorage.getItem('frdaily_user');
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  }, []);
+  const myEmpId = (currentUser?.employeeId || 'EMP-ADM-01').trim();
+  const myName = (currentUser?.fullName || 'Nandha Mancha').trim();
+
+  // Open Positions Data
   const [positions, setPositions] = useState<PositionItem[]>(() => {
     try {
       const saved = localStorage.getItem(POSITIONS_STORAGE_KEY);
-      return saved ? JSON.parse(saved) : [];
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+      localStorage.setItem(POSITIONS_STORAGE_KEY, JSON.stringify(DEFAULT_CLIENT_POSITIONS));
+      return DEFAULT_CLIENT_POSITIONS;
+    } catch {
+      return DEFAULT_CLIENT_POSITIONS;
+    }
+  });
+
+  // Referrals Data (shared across Client & Employee logins)
+  const [referrals, setReferrals] = useState<ReferralRecord[]>(() => {
+    try {
+      const saved = localStorage.getItem(REFERRALS_STORAGE_KEY);
+      const parsed = saved ? JSON.parse(saved) : [];
+      return Array.isArray(parsed) ? parsed : [];
     } catch {
       return [];
     }
@@ -85,8 +136,65 @@ export const ClientHirePage: React.FC = () => {
 
   // Modals state
   const [isAddPositionModalOpen, setIsAddPositionModalOpen] = useState(false);
+  const [isReferModalOpen, setIsReferModalOpen] = useState(false);
   const [isOfferLetterModalOpen, setIsOfferLetterModalOpen] = useState(false);
   const [isViewAllHiredModalOpen, setIsViewAllHiredModalOpen] = useState(false);
+
+  // Refer a Friend form state
+  const [refPosId, setRefPosId] = useState('');
+  const [refName, setRefName] = useState('');
+  const [refPhone, setRefPhone] = useState('');
+  const [refEmail, setRefEmail] = useState('');
+  const [refNotes, setRefNotes] = useState('');
+
+  const handleOpenReferModal = (pos?: PositionItem) => {
+    const firstOpen = pos || positions.find((p) => p.status === 'Open') || positions[0];
+    setRefPosId(firstOpen?.id || '');
+    setIsReferModalOpen(true);
+  };
+
+  const handleSubmitReferral = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!refName.trim() || !refPhone.trim()) {
+      toast.error('Please enter your friend name and phone number.');
+      return;
+    }
+    const pos = positions.find((p) => p.id === refPosId) || positions[0];
+    const newRef: ReferralRecord = {
+      id: `REF-${Date.now().toString().slice(-4)}`,
+      positionId: pos?.id,
+      positionTitle: pos?.title || 'General Opening',
+      department: pos?.department || 'Operations',
+      candidateName: refName.trim(),
+      candidatePhone: refPhone.trim(),
+      candidateEmail: refEmail.trim() || 'candidate@referral.internal',
+      notes: refNotes.trim() || 'Recommended via Hire portal.',
+      referredByEmployeeId: myEmpId,
+      referredByName: myName,
+      status: 'Submitted',
+      createdAt: new Date().toISOString().split('T')[0],
+    };
+    const next = [newRef, ...referrals];
+    setReferrals(next);
+    try {
+      localStorage.setItem(REFERRALS_STORAGE_KEY, JSON.stringify(next));
+    } catch {}
+    toast.success(`Referral submitted for ${newRef.candidateName}!`);
+    setIsReferModalOpen(false);
+    setRefName('');
+    setRefPhone('');
+    setRefEmail('');
+    setRefNotes('');
+  };
+
+  const handleUpdateReferralStatus = (id: string, status: 'Submitted' | 'In Review' | 'Hired') => {
+    const next = referrals.map((r) => (r.id === id ? { ...r, status } : r));
+    setReferrals(next);
+    try {
+      localStorage.setItem(REFERRALS_STORAGE_KEY, JSON.stringify(next));
+    } catch {}
+    toast.success(`Referral marked ${status}.`);
+  };
 
   // New Position Form state
   const [newTitle, setNewTitle] = useState('');
@@ -193,13 +301,22 @@ export const ClientHirePage: React.FC = () => {
             Manage open roles, review recent hires, and track recruitment activity across your team.
           </p>
         </div>
-        <button
-          onClick={() => setIsAddPositionModalOpen(true)}
-          className="inline-flex items-center space-x-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-lg shadow-sm transition-colors self-start sm:self-auto cursor-pointer"
-        >
-          <Plus className="w-4 h-4" />
-          <span>Add position</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+          <button
+            onClick={() => handleOpenReferModal()}
+            className="inline-flex items-center space-x-2 px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-lg shadow-sm transition-colors cursor-pointer"
+          >
+            <Send className="w-3.5 h-3.5" />
+            <span>Refer Friend</span>
+          </button>
+          <button
+            onClick={() => setIsAddPositionModalOpen(true)}
+            className="inline-flex items-center space-x-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-lg shadow-sm transition-colors cursor-pointer"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Add position</span>
+          </button>
+        </div>
       </div>
 
       {/* Top 3 Metric Cards aligned with Client Portal template */}
@@ -251,9 +368,9 @@ export const ClientHirePage: React.FC = () => {
             <div className="p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
               <h2 className="text-base font-bold text-slate-800">Open Positions</h2>
 
-              <div className="flex items-center space-x-3">
+              <div className="flex flex-wrap items-center gap-2 sm:gap-3 w-full sm:w-auto">
                 {/* Search Box */}
-                <div className="relative w-48 sm:w-56">
+                <div className="relative w-full sm:w-56">
                   <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
                   <input
                     type="text"
@@ -274,7 +391,7 @@ export const ClientHirePage: React.FC = () => {
                     setSelectedDept(e.target.value);
                     setCurrentPage(1);
                   }}
-                  className="text-xs bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5 text-slate-700 font-medium focus:outline-none focus:ring-1 focus:ring-blue-500 focus:bg-white cursor-pointer"
+                  className="w-full sm:w-auto max-w-full text-xs bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5 text-slate-700 font-medium focus:outline-none focus:ring-1 focus:ring-blue-500 focus:bg-white cursor-pointer"
                 >
                   <option value="All departments">All departments</option>
                   <option value="Engineering">Engineering</option>
@@ -295,12 +412,13 @@ export const ClientHirePage: React.FC = () => {
                     <th className="py-3 px-5">Department</th>
                     <th className="py-3 px-5">Openings</th>
                     <th className="py-3 px-5">Status</th>
+                    <th className="py-3 px-5 text-right">Refer</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 text-xs">
                   {displayedPositions.length === 0 ? (
                     <tr>
-                      <td colSpan={4} className="py-8 text-center text-slate-400">
+                      <td colSpan={5} className="py-8 text-center text-slate-400">
                         No positions found matching your search.
                       </td>
                     </tr>
@@ -319,6 +437,18 @@ export const ClientHirePage: React.FC = () => {
                             <span className="inline-flex items-center px-3 py-0.5 rounded-full text-xs font-semibold bg-blue-50 text-blue-600">
                               Filled
                             </span>
+                          )}
+                        </td>
+                        <td className="py-3.5 px-5 text-right">
+                          {pos.status === 'Open' && (
+                            <button
+                              type="button"
+                              onClick={() => handleOpenReferModal(pos)}
+                              className="inline-flex items-center space-x-1 px-2.5 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 rounded-lg text-[11px] font-bold cursor-pointer"
+                            >
+                              <Send className="w-3 h-3" />
+                              <span>Refer</span>
+                            </button>
                           )}
                         </td>
                       </tr>
@@ -370,7 +500,96 @@ export const ClientHirePage: React.FC = () => {
             </div>
           </div>
 
-          {/* Section B: Recently Hired */}
+          {/* Section B: Friend & Employee Referrals */}
+          <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
+            <div className="p-5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-base font-bold text-slate-800">Friend &amp; Employee Referrals</h2>
+                <p className="text-[11px] text-slate-500 mt-0.5">
+                  People referred by employees, HR, and managers for company openings.
+                </p>
+              </div>
+              <span className="text-xs font-bold text-indigo-700 bg-indigo-50 px-2.5 py-1 rounded-full border border-indigo-200">
+                {referrals.length} Referrals
+              </span>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="border-b border-slate-100 bg-slate-50/40 text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+                    <th className="py-3 px-5">Candidate</th>
+                    <th className="py-3 px-5">Opening</th>
+                    <th className="py-3 px-5">Referred By</th>
+                    <th className="py-3 px-5">Status</th>
+                    <th className="py-3 px-5 text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {referrals.length === 0 ? (
+                    <tr>
+                      <td colSpan={5} className="py-8 px-5 text-center text-slate-400">
+                        No friend referrals submitted yet. Use &quot;Refer Friend&quot; above to refer someone you know.
+                      </td>
+                    </tr>
+                  ) : (
+                    referrals.map((ref) => (
+                      <tr key={ref.id} className="hover:bg-slate-50/80">
+                        <td className="py-3.5 px-5">
+                          <p className="font-semibold text-slate-900">{ref.candidateName}</p>
+                          <p className="text-[11px] text-slate-500">{ref.candidatePhone} &bull; {ref.candidateEmail}</p>
+                        </td>
+                        <td className="py-3.5 px-5">
+                          <p className="font-medium text-slate-800">{ref.positionTitle}</p>
+                          <p className="text-[11px] text-slate-500">{ref.department}</p>
+                        </td>
+                        <td className="py-3.5 px-5 text-slate-600">
+                          <p className="font-medium text-slate-800">{ref.referredByName}</p>
+                          <p className="text-[10px] text-slate-400 font-mono">{ref.referredByEmployeeId}</p>
+                        </td>
+                        <td className="py-3.5 px-5">
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                              ref.status === 'Hired'
+                                ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                : ref.status === 'In Review'
+                                ? 'bg-blue-50 text-blue-700 border border-blue-200'
+                                : 'bg-amber-50 text-amber-700 border border-amber-200'
+                            }`}
+                          >
+                            {ref.status}
+                          </span>
+                        </td>
+                        <td className="py-3.5 px-5 text-right">
+                          <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
+                            {ref.status === 'Submitted' && (
+                              <button
+                                type="button"
+                                onClick={() => handleUpdateReferralStatus(ref.id, 'In Review')}
+                                className="px-2.5 py-1 bg-blue-50 text-blue-700 hover:bg-blue-100 rounded text-[11px] font-semibold cursor-pointer"
+                              >
+                                Review
+                              </button>
+                            )}
+                            {ref.status !== 'Hired' && (
+                              <button
+                                type="button"
+                                onClick={() => handleUpdateReferralStatus(ref.id, 'Hired')}
+                                className="px-2.5 py-1 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 rounded text-[11px] font-bold cursor-pointer"
+                              >
+                                Mark Hired
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* Section C: Recently Hired */}
           <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
             {/* Header */}
             <div className="p-5 border-b border-slate-100 flex items-center justify-between">
@@ -616,7 +835,7 @@ export const ClientHirePage: React.FC = () => {
                 </span>
               </div>
 
-              <div className="grid grid-cols-2 gap-2 text-[11px]">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
                 <div>
                   <span className="text-slate-400 block">Department</span>
                   <span className="font-semibold text-slate-800">{selectedEmployee.department}</span>
@@ -642,8 +861,8 @@ export const ClientHirePage: React.FC = () => {
               </div>
             </div>
 
-            <div className="flex items-center justify-between pt-2">
-              <div className="flex space-x-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
+              <div className="flex flex-wrap gap-2">
                 <button
                   type="button"
                   onClick={() => toast.success('Offer letter sent to printer!')}
@@ -707,6 +926,89 @@ export const ClientHirePage: React.FC = () => {
             </div>
           ))}
         </div>
+      </Modal>
+
+      {/* Modal 4: Refer a Friend */}
+      <Modal
+        isOpen={isReferModalOpen}
+        onClose={() => setIsReferModalOpen(false)}
+        title="Refer a Friend or Contact"
+      >
+        <form onSubmit={handleSubmitReferral} className="space-y-4 text-xs">
+          <div>
+            <label className="block font-bold text-slate-700 mb-1">Open Role *</label>
+            <select
+              value={refPosId}
+              onChange={(e) => setRefPosId(e.target.value)}
+              className="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white text-slate-800"
+            >
+              {positions.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.title} ({p.department})
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="block font-bold text-slate-700 mb-1">Friend / Candidate Name *</label>
+            <input
+              type="text"
+              required
+              value={refName}
+              onChange={(e) => setRefName(e.target.value)}
+              placeholder="e.g. Suresh Reddy"
+              className="w-full px-3 py-2 border border-slate-300 rounded-lg text-slate-800"
+            />
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block font-bold text-slate-700 mb-1">Phone Number *</label>
+              <input
+                type="text"
+                required
+                value={refPhone}
+                onChange={(e) => setRefPhone(e.target.value)}
+                placeholder="+91 98765 00000"
+                className="w-full px-3 py-2 border border-slate-300 rounded-lg text-slate-800"
+              />
+            </div>
+            <div>
+              <label className="block font-bold text-slate-700 mb-1">Email Address</label>
+              <input
+                type="email"
+                value={refEmail}
+                onChange={(e) => setRefEmail(e.target.value)}
+                placeholder="friend@email.com"
+                className="w-full px-3 py-2 border border-slate-300 rounded-lg text-slate-800"
+              />
+            </div>
+          </div>
+          <div>
+            <label className="block font-bold text-slate-700 mb-1">Recommendation Notes</label>
+            <textarea
+              rows={2}
+              value={refNotes}
+              onChange={(e) => setRefNotes(e.target.value)}
+              placeholder="Mention their skills, experience, or how you know them..."
+              className="w-full px-3 py-2 border border-slate-300 rounded-lg text-slate-800"
+            />
+          </div>
+          <div className="flex justify-end space-x-2 pt-3 border-t border-slate-100">
+            <button
+              type="button"
+              onClick={() => setIsReferModalOpen(false)}
+              className="px-4 py-2 border border-slate-200 text-slate-600 rounded-lg hover:bg-slate-50 font-semibold"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-lg shadow-xs"
+            >
+              Submit Referral
+            </button>
+          </div>
+        </form>
       </Modal>
     </div>
   );

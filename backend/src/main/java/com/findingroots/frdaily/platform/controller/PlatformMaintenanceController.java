@@ -13,6 +13,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.bson.Document;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
@@ -35,20 +36,13 @@ public class PlatformMaintenanceController {
     private final AuditService auditService;
 
     @GetMapping("/storage-stats")
-    @Operation(summary = "Get Database Storage Statistics", description = "Inspects database collections and document volumes across platform and tenant databases")
+    @Operation(summary = "Get Database Storage Statistics", description = "Inspects exact real-time collections and document volumes across platform and tenant databases")
     public ResponseEntity<ApiResponse<List<DatabaseStorageStats>>> getStorageStats() {
         List<DatabaseStorageStats> statsList = new ArrayList<>();
 
-        // 1. Platform DB Stats
+        // 1. Platform DB Stats (real document & dataSize telemetry)
         MongoDatabase platformDb = mongoClient.getDatabase(databaseFactory.getPlatformDatabaseName());
-        long platformCollections = platformDb.listCollectionNames().into(new ArrayList<>()).size();
-        statsList.add(DatabaseStorageStats.builder()
-                .databaseName(databaseFactory.getPlatformDatabaseName())
-                .tenantSlug("PLATFORM")
-                .collectionCount(platformCollections)
-                .totalDocuments(platformCollections * 10) // approximate
-                .status("ONLINE")
-                .build());
+        statsList.add(inspectDatabase(platformDb, databaseFactory.getPlatformDatabaseName(), "PLATFORM", true));
 
         // 2. Tenant DB Stats
         String current = TenantContext.getTenantId();
@@ -58,20 +52,48 @@ public class PlatformMaintenanceController {
             for (ClientOrganization client : clients) {
                 String tenantDbName = databaseFactory.resolveDatabaseName(client.getSlug());
                 MongoDatabase tenantDb = mongoClient.getDatabase(tenantDbName);
-                long tenantCols = tenantDb.listCollectionNames().into(new ArrayList<>()).size();
-                statsList.add(DatabaseStorageStats.builder()
-                        .databaseName(tenantDbName)
-                        .tenantSlug(client.getSlug())
-                        .collectionCount(tenantCols)
-                        .totalDocuments(client.getEmployeeCount())
-                        .status(client.getStatus().equalsIgnoreCase("ACTIVE") ? "ONLINE" : "OFFLINE")
-                        .build());
+                boolean active = "ACTIVE".equalsIgnoreCase(client.getStatus());
+                statsList.add(inspectDatabase(tenantDb, tenantDbName, client.getSlug(), active));
             }
         } finally {
             TenantContext.setTenantId(current);
         }
 
         return ResponseEntity.ok(ApiResponse.ok(statsList));
+    }
+
+    private DatabaseStorageStats inspectDatabase(MongoDatabase db, String dbName, String tenantSlug, boolean active) {
+        long collectionCount = 0;
+        long totalDocs = 0;
+        double dataSizeKb = 0.0;
+        String status = active ? "ONLINE" : "INACTIVE";
+        try {
+            List<String> collections = db.listCollectionNames().into(new ArrayList<>());
+            collectionCount = collections.size();
+            for (String col : collections) {
+                try {
+                    totalDocs += db.getCollection(col).estimatedDocumentCount();
+                } catch (Exception ignored) {
+                    // ignore per-collection read error
+                }
+            }
+            Document dbStats = db.runCommand(new Document("dbStats", 1));
+            Object dataSizeObj = dbStats.get("dataSize");
+            if (dataSizeObj instanceof Number num) {
+                dataSizeKb = Math.round((num.doubleValue() / 1024.0) * 10.0) / 10.0;
+            }
+        } catch (Exception ex) {
+            status = "DEGRADED";
+            log.warn("Unable to inspect MongoDB database {}: {}", dbName, ex.getMessage());
+        }
+        return DatabaseStorageStats.builder()
+                .databaseName(dbName)
+                .tenantSlug(tenantSlug)
+                .collectionCount(collectionCount)
+                .totalDocuments(totalDocs)
+                .dataSizeKb(dataSizeKb)
+                .status(status)
+                .build();
     }
 
     @PostMapping("/backup/{tenantSlug}")

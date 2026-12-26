@@ -112,7 +112,7 @@ public class AttendanceController {
     }
 
     @PutMapping("/geofence")
-    @PreAuthorize("hasAnyRole('CLIENT_SUPER_ADMIN', 'CLIENT_ADMIN', 'CLIENT_RM2', 'FR_SUPER_ADMIN')")
+    @PreAuthorize("hasAnyRole('CLIENT_SUPER_ADMIN', 'CLIENT_ADMIN', 'CLIENT_RM2', 'FR_SUPER_ADMIN', 'FR_ADMIN')")
     @Operation(summary = "Update Office Geofence Config", description = "Configures office coordinates, radius (meters), and geofencing enforcement")
     public ResponseEntity<ApiResponse<GeofenceConfigDto>> updateGeofenceConfig(@RequestBody GeofenceConfigDto config) {
         return ResponseEntity.ok(ApiResponse.ok("Geofence configuration updated", attendanceService.updateGeofenceConfig(config)));

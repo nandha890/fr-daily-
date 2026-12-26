@@ -9,9 +9,12 @@ import com.fasterxml.jackson.annotation.JsonValue;
 public enum Role {
     // --- Finding Roots Internal Platform Roles ---
     FR_SUPER_ADMIN(true, "Finding Roots Platform Super Administrator"),
+    FR_MANAGER(true, "Finding Roots Manager"),
+    FR_HR(true, "Finding Roots Internal HR Manager"),
+    FR_REPORTING_MANAGER(true, "Finding Roots Reporting Manager"),
+    FR_EMPLOYEE(true, "Finding Roots Employee"),
     FR_TECH_LOGIN(true, "Finding Roots Technical Support Engineer"),
     FR_ADMIN(true, "Finding Roots Operations Administrator"),
-    FR_HR(true, "Finding Roots Internal HR Manager"),
 
     // --- Client Organization Roles (Tenant Isolated) ---
     CLIENT_SUPER_ADMIN(false, "Client Super Administrator"),

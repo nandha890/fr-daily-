@@ -148,22 +148,76 @@ public class PlatformDataSeeder implements CommandLineRunner {
 
     private void seedFindingRootsSuperAdmin() {
         TenantContext.setTenantId(TenantContext.PLATFORM_TENANT);
-        User superAdmin = userRepository.findByEmail("nandha.naiduuu@gmail.com")
-                .orElse(User.builder().build());
 
-        superAdmin.setEmail("nandha.naiduuu@gmail.com");
-        superAdmin.setPhone("+919876543210");
-        superAdmin.setPasswordHash(passwordEncoder.encode("nandha@890"));
-        superAdmin.setFullName("Nandha Super Admin");
-        superAdmin.setTenantId(TenantContext.PLATFORM_TENANT);
-        superAdmin.setRoles(new HashSet<>(Set.of(Role.FR_SUPER_ADMIN)));
-        superAdmin.setEnabled(true);
-        if (superAdmin.getCreatedAt() == null) {
-            superAdmin.setCreatedAt(Instant.now());
-        }
-        superAdmin.setUpdatedAt(Instant.now());
-        userRepository.save(superAdmin);
-        log.info("Finding Roots Super Admin provisioned: nandha.naiduuu@gmail.com (pass: nandha@890)");
+        Set<String> superAdminPerms = Set.of(
+                "ALL_PLATFORM_MODULES", "CLIENT_MANAGEMENT", "SUBSCRIPTIONS", "MONITORING",
+                "RBAC_MANAGEMENT", "PEOPLE_MANAGEMENT", "ATTENDANCE", "LEAVES", "TASKS"
+        );
+        Set<String> managerPerms = Set.of(
+                "HIRING", "ONBOARDING", "PEOPLE_MANAGEMENT", "EMPLOYEE_MANAGEMENT",
+                "ATTENDANCE", "LEAVES", "PAYROLL", "RELATIONS", "PERFORMANCE",
+                "TRAINING", "POLICIES", "TASKS", "EXIT_ALUMNI", "TEAM_ROLES"
+        );
+        Set<String> hrPerms = Set.of(
+                "HIRING", "ONBOARDING", "PEOPLE_MANAGEMENT", "EMPLOYEE_MANAGEMENT",
+                "ATTENDANCE", "LEAVES", "PAYROLL", "RELATIONS", "PERFORMANCE",
+                "TRAINING", "POLICIES", "EXIT_ALUMNI", "TEAM_ROLES"
+        );
+        Set<String> rmPerms = Set.of(
+                "HIRING", "ONBOARDING", "PEOPLE_MANAGEMENT", "ATTENDANCE", "LEAVES",
+                "PERFORMANCE", "TRAINING", "POLICIES", "TASKS", "EXIT_ALUMNI"
+        );
+        Set<String> employeePerms = Set.of(
+                "PEOPLE_MANAGEMENT", "ATTENDANCE", "LEAVES", "TASKS",
+                "ONBOARDING", "PAYROLL", "PERFORMANCE", "TRAINING", "POLICIES", "RELATIONS"
+        );
+        Set<String> adminPerms = new HashSet<>(superAdminPerms);
+        Set<String> techPerms = Set.of(
+                "MONITORING", "MAINTENANCE", "PEOPLE_MANAGEMENT", "ATTENDANCE", "LEAVES", "TASKS"
+        );
+
+        // 1. Finding Roots Super Admin (Top Level)
+        upsertUser(TenantContext.PLATFORM_TENANT, "nandha.naiduuu@gmail.com", "+919876543210",
+                "Nandha Super Admin", TenantContext.PLATFORM_TENANT, "FR-ADM-01",
+                "Platform Operations & Executive", "Platform Super Administrator",
+                null, null, Role.FR_SUPER_ADMIN, superAdminPerms);
+
+        // 2. Finding Roots Manager (Reports to FR Super Admin)
+        upsertUser(TenantContext.PLATFORM_TENANT, "fr.manager@findingroots.com", "+919848041111",
+                "Aarav Sharma", TenantContext.PLATFORM_TENANT, "FR-MGR-01",
+                "Engineering & Operations", "Finding Roots Manager",
+                "FR-ADM-01", "Nandha Super Admin", Role.FR_MANAGER, managerPerms);
+
+        // 3. Finding Roots Internal HR Manager (Reports to FR Super Admin)
+        upsertUser(TenantContext.PLATFORM_TENANT, "fr.hr@findingroots.com", "+919848043333",
+                "Meera Reddy", TenantContext.PLATFORM_TENANT, "FR-HR-01",
+                "People Operations & HR", "Finding Roots HR Manager",
+                "FR-ADM-01", "Nandha Super Admin", Role.FR_HR, hrPerms);
+
+        // 4. Finding Roots Reporting Manager (Reports to FR Manager)
+        upsertUser(TenantContext.PLATFORM_TENANT, "fr.rm@findingroots.com", "+919848042222",
+                "Kiran Patel", TenantContext.PLATFORM_TENANT, "FR-RM-01",
+                "Engineering & Development", "Finding Roots Reporting Manager",
+                "FR-MGR-01", "Aarav Sharma", Role.FR_REPORTING_MANAGER, rmPerms);
+
+        // 5. Finding Roots Employee (Reports to FR Reporting Manager) - use unique phone to respect unique index on users.phone
+        upsertUser(TenantContext.PLATFORM_TENANT, "ram@gmail.com", "+919848040002",
+                "ram", TenantContext.PLATFORM_TENANT, "FR-002",
+                "Engineering & Development", "Software Developer",
+                "FR-RM-01", "Kiran Patel", Role.FR_EMPLOYEE, employeePerms);
+
+        // 6. Finding Roots Operations Admin (Reports directly to FR Super Admin) & Tech Support Engineer (Reports to FR Manager)
+        upsertUser(TenantContext.PLATFORM_TENANT, "fr.admin@findingroots.com", "+919848044444",
+                "Divya Nair", TenantContext.PLATFORM_TENANT, "FR-ADM-02",
+                "Platform Operations & Executive", "Operations Administrator",
+                "FR-ADM-01", "Nandha Super Admin", Role.FR_ADMIN, adminPerms);
+
+        upsertUser(TenantContext.PLATFORM_TENANT, "fr.tech@findingroots.com", "+919848045555",
+                "Karthik Verma", TenantContext.PLATFORM_TENANT, "FR-TECH-01",
+                "Technical Support & Infrastructure", "Technical Support Engineer",
+                "FR-MGR-01", "Aarav Sharma", Role.FR_TECH_LOGIN, techPerms);
+
+        log.info("Finding Roots internal team provisioned (Super Admin, Manager, HR, Reporting Manager, Employee, Admin, Tech - default pass: nandha@890)");
     }
 
     private void seedClientOrganizationAndAdmin() {

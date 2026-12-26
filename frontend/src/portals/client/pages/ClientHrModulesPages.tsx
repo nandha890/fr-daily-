@@ -311,7 +311,7 @@ export function PayrollPage() {
               required
             />
           </div>
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
             <div>
               <label className="block font-bold text-slate-700 mb-1">Basic Pay (INR)</label>
               <input
@@ -639,7 +639,7 @@ export function EmployeeRelationsPage() {
               ))}
             </select>
           </div>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <div>
               <label className="block font-bold text-slate-700 mb-1">Category</label>
               <select
@@ -882,9 +882,9 @@ export function HrPoliciesPage() {
                 <p className="text-xs text-slate-600 mt-1 leading-relaxed">{p.summary}</p>
               </div>
 
-              <div className="flex items-center justify-between pt-3 border-t border-slate-100 text-[11px] text-slate-500">
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-100 text-[11px] text-slate-500">
                 <span>Effective: {formatDisplayDate(p.effectiveDate, dateFmt)}</span>
-                <div className="space-x-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <button
                     onClick={() => setViewPolicy(p)}
                     className="inline-flex items-center space-x-1 px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-lg cursor-pointer"
@@ -919,7 +919,7 @@ export function HrPoliciesPage() {
               required
             />
           </div>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <div>
               <label className="block font-bold text-slate-700 mb-1">Category</label>
               <select

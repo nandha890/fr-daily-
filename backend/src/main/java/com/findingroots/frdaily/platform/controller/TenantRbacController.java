@@ -104,7 +104,7 @@ public class TenantRbacController {
     }
 
     @GetMapping("/users")
-    @PreAuthorize("hasAnyRole('CLIENT_SUPER_ADMIN', 'CLIENT_ADMIN', 'CLIENT_RM2', 'CLIENT_RM1', 'CLIENT_HR', 'CLIENT_TECH_LOGIN', 'FR_SUPER_ADMIN')")
+    @PreAuthorize("hasAnyRole('CLIENT_SUPER_ADMIN', 'CLIENT_ADMIN', 'CLIENT_RM2', 'CLIENT_RM1', 'CLIENT_HR', 'CLIENT_TECH_LOGIN', 'FR_SUPER_ADMIN', 'FR_ADMIN')")
     @Operation(summary = "List Tenant RBAC Users", description = "Lists all users and reporting hierarchy within the Client organization tenant")
     public ResponseEntity<ApiResponse<List<RbacUserDto>>> listRbacUsers() {
         String tenantId = resolveActiveTenant();
@@ -156,7 +156,7 @@ public class TenantRbacController {
     }
 
     @PostMapping("/grant")
-    @PreAuthorize("hasAnyRole('CLIENT_SUPER_ADMIN', 'CLIENT_ADMIN', 'CLIENT_RM2', 'CLIENT_HR', 'CLIENT_TECH_LOGIN', 'FR_SUPER_ADMIN')")
+    @PreAuthorize("hasAnyRole('CLIENT_SUPER_ADMIN', 'CLIENT_ADMIN', 'CLIENT_RM2', 'CLIENT_HR', 'CLIENT_TECH_LOGIN', 'FR_SUPER_ADMIN', 'FR_ADMIN')")
     @Operation(summary = "Grant Employee or Manager Login Access", description = "Pre-authorizes a Manager, Reporting Manager, or Employee in tenant and platform MongoDB collections")
     public ResponseEntity<ApiResponse<RbacUserDto>> grantAccess(
             @AuthenticationPrincipal UserPrincipal principal,
@@ -320,7 +320,7 @@ public class TenantRbacController {
     }
 
     @PutMapping("/access")
-    @PreAuthorize("hasAnyRole('CLIENT_SUPER_ADMIN', 'CLIENT_ADMIN', 'CLIENT_RM2', 'CLIENT_TECH_LOGIN', 'FR_SUPER_ADMIN')")
+    @PreAuthorize("hasAnyRole('CLIENT_SUPER_ADMIN', 'CLIENT_ADMIN', 'CLIENT_RM2', 'CLIENT_TECH_LOGIN', 'FR_SUPER_ADMIN', 'FR_ADMIN')")
     @Operation(summary = "Toggle Login Access", description = "Enables or disables login access for a subordinate in tenant and platform DB")
     public ResponseEntity<ApiResponse<Boolean>> toggleAccess(
             @AuthenticationPrincipal UserPrincipal principal,
@@ -354,7 +354,7 @@ public class TenantRbacController {
     }
 
     @PutMapping("/permissions")
-    @PreAuthorize("hasAnyRole('CLIENT_SUPER_ADMIN', 'CLIENT_ADMIN', 'CLIENT_RM2', 'CLIENT_HR', 'CLIENT_TECH_LOGIN', 'FR_SUPER_ADMIN')")
+    @PreAuthorize("hasAnyRole('CLIENT_SUPER_ADMIN', 'CLIENT_ADMIN', 'CLIENT_RM2', 'CLIENT_HR', 'CLIENT_TECH_LOGIN', 'FR_SUPER_ADMIN', 'FR_ADMIN')")
     @Operation(summary = "Update Employee Permissions & Role", description = "Updates module permissions, role, and reporting manager in tenant and platform DB")
     public ResponseEntity<ApiResponse<Boolean>> updatePermissions(
             @AuthenticationPrincipal UserPrincipal principal,
@@ -416,7 +416,7 @@ public class TenantRbacController {
     }
 
     @PutMapping("/password")
-    @PreAuthorize("hasAnyRole('CLIENT_SUPER_ADMIN', 'CLIENT_ADMIN', 'CLIENT_RM2', 'CLIENT_TECH_LOGIN', 'FR_SUPER_ADMIN')")
+    @PreAuthorize("hasAnyRole('CLIENT_SUPER_ADMIN', 'CLIENT_ADMIN', 'CLIENT_RM2', 'CLIENT_TECH_LOGIN', 'FR_SUPER_ADMIN', 'FR_ADMIN')")
     @Operation(summary = "Reset Password", description = "Resets BCrypt password in both tenant and platform DB")
     public ResponseEntity<ApiResponse<Boolean>> resetPassword(
             @AuthenticationPrincipal UserPrincipal principal,
@@ -529,7 +529,7 @@ public class TenantRbacController {
     }
 
     @PutMapping("/preferences")
-    @PreAuthorize("hasAnyRole('CLIENT_SUPER_ADMIN', 'CLIENT_ADMIN', 'CLIENT_RM2', 'FR_SUPER_ADMIN')")
+    @PreAuthorize("hasAnyRole('CLIENT_SUPER_ADMIN', 'CLIENT_ADMIN', 'CLIENT_RM2', 'FR_SUPER_ADMIN', 'FR_ADMIN')")
     @Operation(summary = "Update Organization Preferences", description = "Updates system-wide date format (IN: DD/MM/YYYY or US: MM/DD/YYYY) for the organization")
     public ResponseEntity<ApiResponse<Map<String, String>>> updatePreferences(
             @AuthenticationPrincipal UserPrincipal principal,
@@ -586,7 +586,9 @@ public class TenantRbacController {
     }
 
     private boolean hasTopAuthority(UserPrincipal principal) {
-        return principal != null && (principal.hasRole(Role.CLIENT_SUPER_ADMIN) || principal.hasRole(Role.FR_SUPER_ADMIN));
+        return principal != null && (principal.hasRole(Role.CLIENT_SUPER_ADMIN)
+                || principal.hasRole(Role.FR_SUPER_ADMIN)
+                || principal.hasRole(Role.FR_ADMIN));
     }
 
     private String resolveActiveTenant() {

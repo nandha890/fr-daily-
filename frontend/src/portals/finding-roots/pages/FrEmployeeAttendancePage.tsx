@@ -34,9 +34,22 @@ import {
   resolveLiveLocationLabel
 } from '../../../utils/geofence';
 import { useDateFormat, formatDisplayDate } from '../../../utils/dateFormat';
+import {
+  canMonitorFrEmployee,
+  getStoredFrUser,
+  inferFrRoleFromEmployee,
+  normalizeFrRole,
+  FrCanonicalRole
+} from '../../../utils/frRoleAccess';
 
 export const FrEmployeeAttendancePage: React.FC = () => {
   const dateFmt = useDateFormat();
+  const frUser = getStoredFrUser();
+  const callerRole = normalizeFrRole(frUser.roles);
+  const frEmpId = frUser?.employeeId || 'FR-ADM-01';
+  const frEmpName = frUser?.fullName || 'Nandha Super Admin';
+  const isHrOrAdmin = callerRole === 'FR_SUPER_ADMIN' || callerRole === 'FR_ADMIN' || callerRole === 'FR_HR';
+
   const [employees, setEmployees] = useState<FrEmployee[]>([]);
   const [allRecords, setAllRecords] = useState<FrAttendanceRecord[]>([]);
 
@@ -66,11 +79,6 @@ export const FrEmployeeAttendancePage: React.FC = () => {
   const [workLocation, setWorkLocation] = useState('Finding Roots HQ');
   const [notes, setNotes] = useState('Standard work session');
 
-  // Finding Roots Logged-in User Daily Shift (1 Login / 1 Logout Per Day + Geofence)
-  const frUserJson = localStorage.getItem('frdaily_user');
-  const frUser = frUserJson ? JSON.parse(frUserJson) : null;
-  const frEmpId = frUser?.employeeId || 'FR-ADM-01';
-  const frEmpName = frUser?.fullName || 'Nandha Super Admin';
   const [frTodayRecord, setFrTodayRecord] = useState<FrAttendanceRecord | null>(null);
   const [frPunchLoading, setFrPunchLoading] = useState(false);
 
@@ -79,13 +87,25 @@ export const FrEmployeeAttendancePage: React.FC = () => {
   }, []);
 
   const loadData = () => {
-    const empList = frEmployeeService.getEmployees();
-    setEmployees(empList);
-    if (empList.length > 0 && !selectedEmpId) {
-      setSelectedEmpId(empList[0].employeeId);
+    const allEmps = frEmployeeService.getEmployees();
+    const roleMap = new Map<string, FrCanonicalRole>();
+    allEmps.forEach((e) => roleMap.set(e.employeeId.toUpperCase(), inferFrRoleFromEmployee(e)));
+
+    const visibleEmps = allEmps.filter((e) =>
+      canMonitorFrEmployee(callerRole, frEmpId, e.employeeId, inferFrRoleFromEmployee(e))
+    );
+    setEmployees(visibleEmps);
+    if (visibleEmps.length > 0 && !selectedEmpId) {
+      setSelectedEmpId(visibleEmps[0].employeeId);
     }
+
     const attList = frEmployeeService.getAttendanceRecords();
-    setAllRecords(attList);
+    const visibleRecords = attList.filter((r) => {
+      if (r.employeeId.toUpperCase() === frEmpId.toUpperCase()) return true;
+      const targetRole = roleMap.get(r.employeeId.toUpperCase()) || 'FR_EMPLOYEE';
+      return canMonitorFrEmployee(callerRole, frEmpId, r.employeeId, targetRole);
+    });
+    setAllRecords(visibleRecords);
     const tStr = new Date().toISOString().split('T')[0];
     setFrTodayRecord(attList.find((r) => r.employeeId === frEmpId && r.date === tStr) || null);
   };
@@ -587,15 +607,19 @@ export const FrEmployeeAttendancePage: React.FC = () => {
 
                         {/* 6. Quick Action */}
                         <td className="px-5 py-4 text-right">
-                          <button
-                            onClick={() => {
-                              setSelectedEmpId(emp.employeeId);
-                              setRecordModalOpen(true);
-                            }}
-                            className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-lg text-xs transition-colors cursor-pointer"
-                          >
-                            + Log Shift
-                          </button>
+                          {isHrOrAdmin ? (
+                            <button
+                              onClick={() => {
+                                setSelectedEmpId(emp.employeeId);
+                                setRecordModalOpen(true);
+                              }}
+                              className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-lg text-xs transition-colors cursor-pointer"
+                            >
+                              + Log Shift
+                            </button>
+                          ) : (
+                            <span className="text-[11px] text-slate-400">Self Punch</span>
+                          )}
                         </td>
                       </tr>
                     );
@@ -652,14 +676,14 @@ export const FrEmployeeAttendancePage: React.FC = () => {
               </button>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
               <label className="text-xs font-bold text-slate-600 whitespace-nowrap">
                 Staff Filter:
               </label>
               <select
                 value={selectedEmpFilter}
                 onChange={(e) => setSelectedEmpFilter(e.target.value)}
-                className="text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white text-slate-800 font-semibold"
+                className="w-full sm:w-auto max-w-full text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white text-slate-800 font-semibold"
               >
                 <option value="ALL">All Staff Members ({employees.length})</option>
                 {employees.map((emp) => (
@@ -759,13 +783,15 @@ export const FrEmployeeAttendancePage: React.FC = () => {
                         <td className="px-5 py-3.5 text-slate-500 max-w-xs truncate">{rec.notes}</td>
 
                         <td className="px-5 py-3.5 text-right">
-                          <button
-                            onClick={() => handleDeleteRecord(rec.id, rec.employeeName)}
-                            className="p-1 text-slate-400 hover:text-rose-600 transition-colors"
-                            title="Delete Record"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
+                          {isHrOrAdmin && (
+                            <button
+                              onClick={() => handleDeleteRecord(rec.id, rec.employeeName)}
+                              className="p-1 text-slate-400 hover:text-rose-600 transition-colors"
+                              title="Delete Record"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          )}
                         </td>
                       </tr>
                     );
@@ -1121,13 +1147,15 @@ export const FrEmployeeAttendancePage: React.FC = () => {
                                     </button>
                                   )}
 
-                                  <button
-                                    onClick={() => handleDeleteRecord(rec.id, rec.employeeName)}
-                                    className="p-1 text-slate-400 hover:text-rose-600 rounded transition-colors cursor-pointer"
-                                    title="Delete attendance entry"
-                                  >
-                                    <Trash2 className="w-3.5 h-3.5" />
-                                  </button>
+                                  {isHrOrAdmin && (
+                                    <button
+                                      onClick={() => handleDeleteRecord(rec.id, rec.employeeName)}
+                                      className="p-1 text-slate-400 hover:text-rose-600 rounded transition-colors cursor-pointer"
+                                      title="Delete attendance entry"
+                                    >
+                                      <Trash2 className="w-3.5 h-3.5" />
+                                    </button>
+                                  )}
                                 </div>
                               </div>
                             </div>
@@ -1185,7 +1213,7 @@ export const FrEmployeeAttendancePage: React.FC = () => {
             </select>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block font-bold text-slate-700 mb-1">Date *</label>
               <input
@@ -1212,7 +1240,7 @@ export const FrEmployeeAttendancePage: React.FC = () => {
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block font-bold text-slate-700 mb-1">Login Time</label>
               <input

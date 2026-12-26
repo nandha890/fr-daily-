@@ -40,11 +40,11 @@ export default function EmployeeRolesPage() {
     { module: 'Overview & Dashboard', access: 'Allowed', description: 'View workday summary, 1-click Clock In / Clock Out, and notice board' },
     { module: 'Hire (Internal Openings & Referrals)', access: 'Allowed', description: 'Browse open positions and submit candidate referrals for bonuses' },
     { module: 'Onboard (Checklists & Documents)', access: hasPerm('ONBOARDING') ? 'Allowed' : 'Protected', description: 'Submit bank account details, emergency contact, and verify welcome kit' },
-    { module: 'Performance & Appraisal', access: 'Allowed', description: 'View quarterly review score, manager feedback, and self-appraisal goals' },
     { module: 'People Management (Directory)', access: 'Allowed', description: 'View company staff roster, reporting managers, and phone/email contacts' },
     { module: 'Attendance & Leave', access: hasPerm('ATTENDANCE') || hasPerm('LEAVES') ? 'Allowed' : 'Protected', description: 'Log daily shifts, track worked hours, apply for leaves and view approval status' },
-    { module: 'Task Management', access: hasPerm('TASKS') ? 'Allowed' : 'Protected', description: 'View assigned tasks, transition status to In-Progress / Done, add personal to-dos' },
+    { module: 'Performance & Appraisal', access: 'Allowed', description: 'View quarterly review score, manager feedback, and self-appraisal goals' },
     { module: 'Train & Accelerate', access: hasPerm('TRAINING') ? 'Allowed' : 'Protected', description: 'Take training courses, review safety operating guides, and track skill progress' },
+    { module: 'Task Management', access: hasPerm('TASKS') ? 'Allowed' : 'Protected', description: 'View assigned tasks, transition status to In-Progress / Done, add personal to-dos' },
     { module: 'Exit & Alumni', access: 'Allowed', description: 'View handover checklists, no-dues status, and request experience certificate' },
     { module: 'Platform & Global RBAC Settings', access: 'Protected', description: 'Reserved exclusively for Client Admin (Nandha Mancha) to prevent unauthorized tampering' },
   ];

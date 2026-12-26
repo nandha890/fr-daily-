@@ -9,10 +9,16 @@ import {
   CreditCard,
   PieChart as PieChartIcon,
   ArrowUpRight,
-  ListTodo
+  ListTodo,
+  Activity,
+  Clock,
+  CalendarCheck,
+  Flag
 } from 'lucide-react';
 import { platformApi, ClientOrganization, SubscriptionPlan, ensurePlatformSession } from '../../../services/api';
 import { frEmployeeService } from '../../../services/frEmployeeService';
+import { FrTeamPerformancePanel } from '../components/FrTeamPerformancePanel';
+import { getStoredFrUser, normalizeFrRole } from '../../../utils/frRoleAccess';
 import { Modal } from '../../../components/common/Modal';
 import { toast } from '../../../components/common/Toast';
 import { formatDateWithWeekday, formatDisplayDate, useDateFormat } from '../../../utils/dateFormat';
@@ -103,6 +109,13 @@ export const SuperAdminDashboardPage: React.FC = () => {
     return () => clearInterval(timer);
   }, []);
 
+  const storedFrUser = getStoredFrUser();
+  const callerRole = normalizeFrRole(storedFrUser.roles);
+  const callerEmpId = (storedFrUser.employeeId || 'FR-ADM-01').trim();
+  const isSuperAdmin = callerRole === 'FR_SUPER_ADMIN';
+  const isOpsAdmin = callerRole === 'FR_ADMIN';
+  const isTechSupport = callerRole === 'FR_TECH_LOGIN';
+
   const ownerUser = useMemo(() => {
     try {
       const raw = localStorage.getItem('frdaily_user');
@@ -164,6 +177,8 @@ export const SuperAdminDashboardPage: React.FC = () => {
     : [];
 
   const [hoveredSlice, setHoveredSlice] = useState<string | null>(null);
+  const [taskMatrixPage, setTaskMatrixPage] = useState(1);
+  const [perfRefreshTick, setPerfRefreshTick] = useState(0);
 
   // Team Finding Roots Announcements State
   const [announcements, setAnnouncements] = useState<FrAnnouncement[]>(() => {
@@ -215,6 +230,8 @@ export const SuperAdminDashboardPage: React.FC = () => {
     const leaves = frEmployeeService.getLeaves();
     const attendance = frEmployeeService.getAttendanceRecords();
     const tasks = frEmployeeService.getTasks();
+    const perfFlags = frEmployeeService.getPerformanceFlags();
+    const flagIdSet = new Set(perfFlags.map((f) => f.employeeId.trim().toUpperCase()));
     const todayStr = new Date().toISOString().split('T')[0];
     const presentToday = attendance.filter(
       (a) => a.date === todayStr && (a.status === 'LOGGED_IN' || a.status === 'COMPLETED')
@@ -224,6 +241,27 @@ export const SuperAdminDashboardPage: React.FC = () => {
     const todoTotal = tasks.filter((t) => t.status === 'PENDING').length;
     const workingTotal = tasks.filter((t) => t.status === 'IN_PROGRESS').length;
     const doneTotal = tasks.filter((t) => t.status === 'COMPLETED').length;
+
+    const myTodayAtt = attendance.find(
+      (a) =>
+        a.date === todayStr &&
+        a.employeeId.trim().toLowerCase() === callerEmpId.toLowerCase()
+    );
+    const myOpenTasks = tasks.filter(
+      (t) =>
+        t.status !== 'COMPLETED' &&
+        (t.assignedToEmployeeId.trim().toLowerCase() === callerEmpId.toLowerCase() ||
+          t.assignedToName.trim().toLowerCase() === (storedFrUser.fullName || '').trim().toLowerCase())
+    ).length;
+
+    const teamMaxDates = Math.max(
+      1,
+      new Set(
+        attendance
+          .filter((a) => a.status === 'LOGGED_IN' || a.status === 'COMPLETED')
+          .map((a) => a.date)
+      ).size
+    );
 
     const taskMatrix = staff.map((emp) => {
       const empTasks = tasks.filter(
@@ -237,6 +275,28 @@ export const SuperAdminDashboardPage: React.FC = () => {
       const urgent = empTasks.filter((t) => t.status !== 'COMPLETED' && t.priority === 'HIGH').length;
       const total = empTasks.length;
       const pct = total > 0 ? Math.round((done / total) * 100) : 0;
+
+      const empAttDays = new Set(
+        attendance
+          .filter(
+            (a) =>
+              (a.status === 'LOGGED_IN' || a.status === 'COMPLETED') &&
+              (a.employeeId.trim().toLowerCase() === emp.employeeId.trim().toLowerCase() ||
+                a.employeeName.trim().toLowerCase() === emp.fullName.trim().toLowerCase())
+          )
+          .map((a) => a.date)
+      ).size;
+
+      const attPct = empAttDays > 0 ? Math.min(100, Math.round((empAttDays / teamMaxDates) * 100)) : 0;
+      const performanceScore =
+        total > 0 && empAttDays > 0
+          ? Math.round(pct * 0.6 + attPct * 0.4)
+          : total > 0
+          ? Math.round(pct * 0.6)
+          : empAttDays > 0
+          ? Math.round(attPct * 0.4)
+          : 0;
+
       return {
         id: emp.id,
         employeeId: emp.employeeId,
@@ -248,6 +308,10 @@ export const SuperAdminDashboardPage: React.FC = () => {
         urgent,
         total,
         pct,
+        attDays: empAttDays,
+        attPct,
+        performanceScore,
+        isFlagged: flagIdSet.has(emp.employeeId.trim().toUpperCase()),
       };
     });
 
@@ -258,9 +322,11 @@ export const SuperAdminDashboardPage: React.FC = () => {
       todoTotal,
       workingTotal,
       doneTotal,
+      myShiftStatus: myTodayAtt ? myTodayAtt.status : 'NOT_LOGGED_IN',
+      myOpenTasks,
       taskMatrix,
     };
-  }, []);
+  }, [callerEmpId, storedFrUser.fullName, perfRefreshTick]);
 
   // Add New Client Modal
   const [isAddClientOpen, setIsAddClientOpen] = useState(false);
@@ -420,33 +486,63 @@ export const SuperAdminDashboardPage: React.FC = () => {
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto">
-      {/* 1. HEADER BANNER (MATCHING EMPLOYEE & CLIENT DASHBOARD STYLE) */}
-      <div className="bg-gradient-to-r from-[#003B73] via-[#0055A5] to-[#0077CC] text-white rounded-2xl p-6 sm:p-7 shadow-xs relative overflow-hidden">
+      {/* 1. HEADER BANNER (DISTINCT OWNER vs OPERATIONS ADMIN vs TECH SUPPORT STYLING) */}
+      <div
+        className={`text-white rounded-2xl p-6 sm:p-7 shadow-xs relative overflow-hidden ${
+          isOpsAdmin
+            ? 'bg-gradient-to-r from-slate-900 via-teal-900 to-cyan-700'
+            : isTechSupport
+            ? 'bg-gradient-to-r from-slate-900 via-indigo-900 to-blue-800'
+            : 'bg-gradient-to-r from-[#003B73] via-[#0055A5] to-[#0077CC]'
+        }`}
+      >
         <div className="absolute right-0 top-0 w-80 h-80 bg-white/10 rounded-full blur-3xl pointer-events-none -mr-20 -mt-20"></div>
 
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div>
             <div className="inline-flex items-center space-x-1.5 px-3 py-1 rounded-full bg-white/20 text-white text-xs font-semibold backdrop-blur-sm mb-2.5">
               <Sparkles className="w-3.5 h-3.5" />
-              <span>Finding Roots &bull; Owner Workspace</span>
+              <span>
+                {isOpsAdmin
+                  ? 'Finding Roots • Operations Admin Workspace'
+                  : isTechSupport
+                  ? 'Finding Roots • Technical Support Workspace'
+                  : 'Finding Roots • Platform Owner Workspace'}
+              </span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-black tracking-tight">
               Welcome back, {ownerFirstName}!
             </h1>
             <p className="text-blue-100 text-xs sm:text-sm mt-1 max-w-xl">
-              See all your clients, plans, team tasks, and notices in one simple place.
+              {isOpsAdmin
+                ? 'Operations admin view: manage client setups, subscription plans, monitoring alerts, and daily ops tasks.'
+                : isTechSupport
+                ? 'Technical support view: monitor live server health, review logs, and track assigned support tasks.'
+                : 'Platform owner view: see all your clients, plans, team tasks, and notices in one simple place.'}
             </p>
           </div>
 
           <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 shrink-0">
-            <button
-              type="button"
-              onClick={() => setIsAddClientOpen(true)}
-              className="inline-flex items-center space-x-1.5 px-4 py-2.5 bg-white text-[#003B73] hover:bg-blue-50 text-xs font-bold rounded-xl shadow-xs transition-colors cursor-pointer"
-            >
-              <Plus className="w-4 h-4" />
-              <span>Add Client</span>
-            </button>
+            {(isSuperAdmin || isOpsAdmin) && (
+              <button
+                type="button"
+                onClick={() => setIsAddClientOpen(true)}
+                className="inline-flex items-center space-x-1.5 px-4 py-2.5 bg-white text-[#003B73] hover:bg-blue-50 text-xs font-bold rounded-xl shadow-xs transition-colors cursor-pointer"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Add Client</span>
+              </button>
+            )}
+
+            {(isOpsAdmin || isTechSupport) && (
+              <Link
+                to="/portal/finding-roots/monitoring"
+                className="inline-flex items-center space-x-1.5 px-4 py-2.5 bg-white/15 hover:bg-white/25 text-white border border-white/25 text-xs font-bold rounded-xl transition-colors"
+              >
+                <Activity className="w-4 h-4" />
+                <span>System Monitoring</span>
+              </Link>
+            )}
 
             <div className="text-left md:text-right bg-white/10 p-4 rounded-xl backdrop-blur-sm border border-white/20 shrink-0">
               <div className="text-xs text-blue-200 font-medium">
@@ -459,11 +555,67 @@ export const SuperAdminDashboardPage: React.FC = () => {
                   second: '2-digit',
                 })}
               </div>
-              <div className="text-[11px] text-blue-100 mt-0.5">Owner Portal (IST)</div>
+              <div className="text-[11px] text-blue-100 mt-0.5">
+                {isOpsAdmin
+                  ? 'Operations Admin Portal (IST)'
+                  : isTechSupport
+                  ? 'Tech Support Portal (IST)'
+                  : 'Owner Portal (IST)'}
+              </div>
             </div>
           </div>
         </div>
       </div>
+
+      {/* Operations Admin / Tech Support Compact Shift & My Tasks Bar */}
+      {(isOpsAdmin || isTechSupport) && (
+        <div className="bg-white rounded-xl border border-slate-200 p-3.5 sm:px-5 shadow-2xs flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div className="flex flex-wrap items-center gap-4">
+            <div className="flex items-center space-x-2">
+              <Clock className="w-4 h-4 text-teal-600 shrink-0" />
+              <span className="text-slate-500 font-medium">My Shift Today:</span>
+              <span
+                className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
+                  internalTeam.myShiftStatus === 'LOGGED_IN'
+                    ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                    : internalTeam.myShiftStatus === 'COMPLETED'
+                    ? 'bg-blue-50 text-blue-700 border border-blue-200'
+                    : 'bg-slate-100 text-slate-600 border border-slate-200'
+                }`}
+              >
+                {internalTeam.myShiftStatus === 'LOGGED_IN'
+                  ? 'Clocked In'
+                  : internalTeam.myShiftStatus === 'COMPLETED'
+                  ? 'Shift Completed'
+                  : 'Not Clocked In'}
+              </span>
+            </div>
+
+            <div className="flex items-center space-x-2">
+              <ListTodo className="w-4 h-4 text-indigo-600 shrink-0" />
+              <span className="text-slate-500 font-medium">My Assigned Tasks:</span>
+              <span className="font-extrabold text-slate-900 font-mono">{internalTeam.myOpenTasks} Open</span>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              to="/portal/finding-roots/attendance"
+              className="inline-flex items-center space-x-1 px-3 py-1.5 rounded-lg bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 font-bold"
+            >
+              <CalendarCheck className="w-3.5 h-3.5" />
+              <span>My Attendance</span>
+            </Link>
+            <Link
+              to="/portal/finding-roots/tasks"
+              className="inline-flex items-center space-x-1 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold"
+            >
+              <span>Open My Tasks</span>
+              <ArrowUpRight className="w-3.5 h-3.5" />
+            </Link>
+          </div>
+        </div>
+      )}
 
       {/* 2. TOP 5 SIMPLE METRIC CARDS */}
       <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
@@ -475,8 +627,11 @@ export const SuperAdminDashboardPage: React.FC = () => {
               <span className="text-2xl font-extrabold text-slate-900">{totalClientsCount}</span>
             </div>
           </div>
-          <Link to="/portal/finding-roots/clients" className="text-[11px] font-bold text-blue-600 hover:underline mt-3 flex items-center">
-            View All Clients &rarr;
+          <Link
+            to={isTechSupport ? '/portal/finding-roots/monitoring' : '/portal/finding-roots/clients'}
+            className="text-[11px] font-bold text-blue-600 hover:underline mt-3 flex items-center"
+          >
+            {isTechSupport ? 'Check System Health' : 'View All Clients'} &rarr;
           </Link>
         </div>
 
@@ -488,8 +643,11 @@ export const SuperAdminDashboardPage: React.FC = () => {
               <span className="text-2xl font-extrabold text-slate-900">{activeClientsCount}</span>
             </div>
           </div>
-          <Link to="/portal/finding-roots/clients" className="text-[11px] font-bold text-emerald-600 hover:underline mt-3 flex items-center">
-            View Active Clients &rarr;
+          <Link
+            to={isTechSupport ? '/portal/finding-roots/monitoring' : '/portal/finding-roots/clients'}
+            className="text-[11px] font-bold text-emerald-600 hover:underline mt-3 flex items-center"
+          >
+            {isTechSupport ? 'View Live Status' : 'View Active Clients'} &rarr;
           </Link>
         </div>
 
@@ -502,8 +660,11 @@ export const SuperAdminDashboardPage: React.FC = () => {
               <span className="text-[10px] text-blue-600 font-bold">Active</span>
             </div>
           </div>
-          <Link to="/portal/finding-roots/users-rbac" className="text-[11px] font-bold text-blue-600 hover:underline mt-3 flex items-center">
-            View All Users &rarr;
+          <Link
+            to={isTechSupport ? '/portal/finding-roots/employees' : '/portal/finding-roots/users-rbac'}
+            className="text-[11px] font-bold text-blue-600 hover:underline mt-3 flex items-center"
+          >
+            {isTechSupport ? 'View Team Directory' : 'View All Users'} &rarr;
           </Link>
         </div>
 
@@ -521,18 +682,34 @@ export const SuperAdminDashboardPage: React.FC = () => {
           </Link>
         </div>
 
-        {/* Pending Leaves */}
-        <div className="bg-amber-50/60 p-4 rounded-xl border border-amber-200 shadow-2xs flex flex-col justify-between">
-          <div>
-            <p className="text-[10px] uppercase font-bold text-amber-700 tracking-wider">Pending Leaves</p>
-            <div className="flex items-baseline space-x-1.5 mt-1">
-              <span className="text-2xl font-extrabold text-amber-900">{internalTeam.pendingLeaves}</span>
+        {/* 5th Card: Pending Leaves (Owner Approval) OR Open Ops Tasks (Admin / Tech) */}
+        {isSuperAdmin ? (
+          <div className="bg-amber-50/60 p-4 rounded-xl border border-amber-200 shadow-2xs flex flex-col justify-between">
+            <div>
+              <p className="text-[10px] uppercase font-bold text-amber-700 tracking-wider">Pending Leaves</p>
+              <div className="flex items-baseline space-x-1.5 mt-1">
+                <span className="text-2xl font-extrabold text-amber-900">{internalTeam.pendingLeaves}</span>
+              </div>
             </div>
+            <Link to="/portal/finding-roots/leaves" className="text-[11px] font-bold text-amber-800 hover:underline mt-3 flex items-center">
+              Review Leaves &rarr;
+            </Link>
           </div>
-          <Link to="/portal/finding-roots/leaves" className="text-[11px] font-bold text-amber-800 hover:underline mt-3 flex items-center">
-            Review Leaves &rarr;
-          </Link>
-        </div>
+        ) : (
+          <div className="bg-indigo-50/60 p-4 rounded-xl border border-indigo-200 shadow-2xs flex flex-col justify-between">
+            <div>
+              <p className="text-[10px] uppercase font-bold text-indigo-700 tracking-wider">Team Open Tasks</p>
+              <div className="flex items-baseline space-x-1.5 mt-1">
+                <span className="text-2xl font-extrabold text-indigo-900">
+                  {internalTeam.todoTotal + internalTeam.workingTotal}
+                </span>
+              </div>
+            </div>
+            <Link to="/portal/finding-roots/tasks" className="text-[11px] font-bold text-indigo-700 hover:underline mt-3 flex items-center">
+              Manage Tasks &rarr;
+            </Link>
+          </div>
+        )}
       </div>
 
       {/* 3. MAIN OWNER WORKSPACE */}
@@ -870,6 +1047,14 @@ export const SuperAdminDashboardPage: React.FC = () => {
               </div>
             </div>
           </div>
+
+          {/* Internal Employee Performance Graph + Exact Matrix (Super Admin & Operations Admin) */}
+          {(isSuperAdmin || isOpsAdmin) && (
+            <FrTeamPerformancePanel
+              refreshToken={perfRefreshTick}
+              onFlagChange={() => setPerfRefreshTick((t) => t + 1)}
+            />
+          )}
         </div>
 
         {/* Right Column: Team Announcements */}
@@ -974,84 +1159,152 @@ export const SuperAdminDashboardPage: React.FC = () => {
                 </div>
               </div>
 
-              {/* Per-Employee Matrix Rows */}
+              {/* Per-Employee Matrix Rows (Paginated 5 per page) */}
               {internalTeam.taskMatrix.length === 0 ? (
                 <p className="text-xs text-slate-400 text-center py-4">No staff members added yet.</p>
-              ) : (
-                <div className="space-y-3">
-                  {internalTeam.taskMatrix.map((row) => (
-                    <div
-                      key={row.id}
-                      className="p-3.5 rounded-xl border border-slate-200/80 bg-slate-50/30 space-y-3"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="flex items-center space-x-2.5 min-w-0">
-                          <div className="w-8 h-8 rounded-full bg-slate-900 text-white font-bold flex items-center justify-center text-[11px] shrink-0">
-                            {row.fullName.substring(0, 2).toUpperCase()}
+              ) : (() => {
+                const MATRIX_PAGE_SIZE = 5;
+                const totalMatrixPages = Math.max(
+                  1,
+                  Math.ceil(internalTeam.taskMatrix.length / MATRIX_PAGE_SIZE)
+                );
+                const safeMatrixPage = Math.min(taskMatrixPage, totalMatrixPages);
+                const pagedRows = internalTeam.taskMatrix.slice(
+                  (safeMatrixPage - 1) * MATRIX_PAGE_SIZE,
+                  safeMatrixPage * MATRIX_PAGE_SIZE
+                );
+
+                return (
+                  <div className="space-y-3">
+                    {pagedRows.map((row) => (
+                      <div
+                        key={row.id}
+                        className="p-3.5 rounded-xl border border-slate-200/80 bg-slate-50/30 space-y-3"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center space-x-2.5 min-w-0">
+                            <div className="w-8 h-8 rounded-full bg-slate-900 text-white font-bold flex items-center justify-center text-[11px] shrink-0">
+                              {row.fullName.substring(0, 2).toUpperCase()}
+                            </div>
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-1.5">
+                                <p className="text-xs font-bold text-slate-900 truncate">{row.fullName}</p>
+                                {row.isFlagged && (
+                                  <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 border border-rose-200 text-[9px] font-bold shrink-0">
+                                    <Flag className="w-2.5 h-2.5" />
+                                    <span>Flagged</span>
+                                  </span>
+                                )}
+                              </div>
+                              <p className="text-[11px] text-slate-500 truncate">{row.designation}</p>
+                            </div>
                           </div>
-                          <div className="min-w-0">
-                            <p className="text-xs font-bold text-slate-900 truncate">{row.fullName}</p>
-                            <p className="text-[11px] text-slate-500 truncate">{row.designation}</p>
+
+                          <div className="text-right shrink-0">
+                            <span className="inline-flex px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/70 text-[10px] font-bold">
+                              {row.pct}% Done
+                            </span>
+                            <p className="text-[10px] text-slate-400 mt-0.5">
+                              {row.done} of {row.total} tasks
+                            </p>
                           </div>
                         </div>
 
-                        <div className="text-right shrink-0">
-                          <span className="inline-flex px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/70 text-[10px] font-bold">
-                            {row.pct}% Done
-                          </span>
-                          <p className="text-[10px] text-slate-400 mt-0.5">
-                            {row.done} of {row.total} tasks
-                          </p>
-                        </div>
-                      </div>
-
-                      {/* 4-Column Clear Task Breakdown */}
-                      <div className="grid grid-cols-4 gap-1.5 text-center">
-                        <div className="py-1.5 px-1 rounded-lg bg-white border border-slate-200/70">
-                          <div className="text-[9px] font-bold uppercase text-slate-400">To Do</div>
-                          <div className="text-xs font-extrabold text-slate-800 font-mono mt-0.5">{row.todo}</div>
-                        </div>
-                        <div className="py-1.5 px-1 rounded-lg bg-white border border-blue-200/70">
-                          <div className="text-[9px] font-bold uppercase text-blue-600">Working</div>
-                          <div className="text-xs font-extrabold text-blue-700 font-mono mt-0.5">{row.working}</div>
-                        </div>
-                        <div className="py-1.5 px-1 rounded-lg bg-white border border-emerald-200/70">
-                          <div className="text-[9px] font-bold uppercase text-emerald-600">Done</div>
-                          <div className="text-xs font-extrabold text-emerald-700 font-mono mt-0.5">{row.done}</div>
-                        </div>
-                        <div
-                          className={`py-1.5 px-1 rounded-lg bg-white border ${
-                            row.urgent > 0 ? 'border-rose-200 bg-rose-50/40' : 'border-slate-200/70'
-                          }`}
-                        >
+                        {/* 4-Column Clear Task Breakdown */}
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-center">
+                          <div className="py-1.5 px-1 rounded-lg bg-white border border-slate-200/70">
+                            <div className="text-[9px] font-bold uppercase text-slate-400">To Do</div>
+                            <div className="text-xs font-extrabold text-slate-800 font-mono mt-0.5">{row.todo}</div>
+                          </div>
+                          <div className="py-1.5 px-1 rounded-lg bg-white border border-blue-200/70">
+                            <div className="text-[9px] font-bold uppercase text-blue-600">Working</div>
+                            <div className="text-xs font-extrabold text-blue-700 font-mono mt-0.5">{row.working}</div>
+                          </div>
+                          <div className="py-1.5 px-1 rounded-lg bg-white border border-emerald-200/70">
+                            <div className="text-[9px] font-bold uppercase text-emerald-600">Done</div>
+                            <div className="text-xs font-extrabold text-emerald-700 font-mono mt-0.5">{row.done}</div>
+                          </div>
                           <div
-                            className={`text-[9px] font-bold uppercase ${
-                              row.urgent > 0 ? 'text-rose-600' : 'text-slate-400'
+                            className={`py-1.5 px-1 rounded-lg bg-white border ${
+                              row.urgent > 0 ? 'border-rose-200 bg-rose-50/40' : 'border-slate-200/70'
                             }`}
                           >
-                            Urgent
-                          </div>
-                          <div
-                            className={`text-xs font-extrabold font-mono mt-0.5 ${
-                              row.urgent > 0 ? 'text-rose-700' : 'text-slate-600'
-                            }`}
-                          >
-                            {row.urgent}
+                            <div
+                              className={`text-[9px] font-bold uppercase ${
+                                row.urgent > 0 ? 'text-rose-600' : 'text-slate-400'
+                              }`}
+                            >
+                              Urgent
+                            </div>
+                            <div
+                              className={`text-xs font-extrabold font-mono mt-0.5 ${
+                                row.urgent > 0 ? 'text-rose-700' : 'text-slate-600'
+                              }`}
+                            >
+                              {row.urgent}
+                            </div>
                           </div>
                         </div>
-                      </div>
 
-                      {/* Completion Bar */}
-                      <div className="w-full h-1.5 rounded-full bg-slate-200/70 overflow-hidden">
-                        <div
-                          className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-500 transition-all duration-500"
-                          style={{ width: `${row.pct}%` }}
-                        />
+                        {/* Completion Bar */}
+                        <div className="w-full h-1.5 rounded-full bg-slate-200/70 overflow-hidden">
+                          <div
+                            className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-500 transition-all duration-500"
+                            style={{ width: `${row.pct}%` }}
+                          />
+                        </div>
                       </div>
-                    </div>
-                  ))}
-                </div>
-              )}
+                    ))}
+
+                    {totalMatrixPages > 1 && (
+                      <div className="pt-2 border-t border-slate-200/80 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+                        <span>
+                          Showing {(safeMatrixPage - 1) * MATRIX_PAGE_SIZE + 1}–
+                          {Math.min(
+                            safeMatrixPage * MATRIX_PAGE_SIZE,
+                            internalTeam.taskMatrix.length
+                          )}{' '}
+                          of {internalTeam.taskMatrix.length}
+                        </span>
+                        <div className="flex flex-wrap items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => setTaskMatrixPage((p) => Math.max(1, p - 1))}
+                            disabled={safeMatrixPage === 1}
+                            className="px-2 py-1 rounded border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 disabled:opacity-40 font-semibold cursor-pointer"
+                          >
+                            Prev
+                          </button>
+                          {Array.from({ length: totalMatrixPages }, (_, i) => i + 1).map((pg) => (
+                            <button
+                              key={pg}
+                              type="button"
+                              onClick={() => setTaskMatrixPage(pg)}
+                              className={`px-2 py-1 rounded border font-bold cursor-pointer ${
+                                safeMatrixPage === pg
+                                  ? 'bg-slate-900 text-white border-slate-900'
+                                  : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                              }`}
+                            >
+                              {pg}
+                            </button>
+                          ))}
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setTaskMatrixPage((p) => Math.min(totalMatrixPages, p + 1))
+                            }
+                            disabled={safeMatrixPage === totalMatrixPages}
+                            className="px-2 py-1 rounded border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 disabled:opacity-40 font-semibold cursor-pointer"
+                          >
+                            Next
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
             </div>
           </div>
         </div>
